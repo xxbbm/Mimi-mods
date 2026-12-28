@@ -65,15 +65,23 @@ try {
         '/resource:resources\l4d2.txt,L4D2.Hashes', '/resource:resources\starry.txt,Starry.Hashes',
         '/resource:resources\workshop.txt,Mods.Index',
         "/resource:resources\MMSRestart.lua,$restart/Scripts/main.lua",
-        "/resource:.cache\enabled.txt,$restart/enabled.txt"
+        "/resource:.cache\enabled.txt,$restart/enabled.txt",
+        '/resource:resources\MMSJDY-Night.ico,Night.ico',
+        '/resource:THIRD_PARTY\DawnUI.md,MMSJDY.DawnLicense',
+        '/resource:LICENSE,Mimi.License', '/resource:LICENSES\Core-MIT.txt,Mimi.MIT',
+        '/resource:resources\overlays\ETBGuide.lua,Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua',
+        '/resource:resources\overlays\GaiaRifle.lua,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua',
+        '/resource:resources\overlays\confirm.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png',
+        '/resource:resources\overlays\MMSHost.lua,Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/main.lua',
+        '/resource:.cache\enabled.txt,Binaries/Win64/ue4ss/Mods/MMSHost/enabled.txt'
     )
     if ($DriverInstaller) {
         Verify-File $DriverInstaller '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A'
         $resources += "/resource:$DriverInstaller,Pad.ViGEmBus"
     }
     $sources = @(Get-ChildItem -Path src -Filter '*.cs' -File -Recurse | Sort-Object FullName | ForEach-Object { $_.FullName })
-    Invoke-Compiler (@('/target:winexe','/main:Program','/out:bin\MMSJDY.Open.exe','/win32icon:resources\MMSJDY.ico') + $resources + $sources)
-    Write-Host "Built $PSScriptRoot\bin\MMSJDY.Open.exe"
+    Invoke-Compiler (@('/target:winexe','/main:Program','/out:bin\Mimi-mods.exe','/win32icon:resources\MMSJDY.ico') + $resources + $sources)
+    Write-Host "Built $PSScriptRoot\bin\Mimi-mods.exe"
     if ($Test) {
         $mapping = @($sources | Where-Object { $_ -like '*\Mapping\*' })
         foreach ($suite in 'Hold','Model','Runner','Integration','Serial','Launcher') {

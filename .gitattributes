@@ -8,3 +8,5 @@ resources/*.ini -text whitespace=cr-at-eol
 resources/*.txt -text whitespace=cr-at-eol
 resources/*.xaml text eol=lf
 *.ps1 text eol=crlf
+resources/overlays/*.lua -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+THIRD_PARTY/DawnUI.md -text whitespace=cr-at-eol,-blank-at-eol

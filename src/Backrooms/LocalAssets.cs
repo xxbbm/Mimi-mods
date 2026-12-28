@@ -10,7 +10,7 @@ internal static class LocalAssets
 {
     private const string Expected = "196A01D2579AD72686DE4E8F5BB28B029FE37CCDBC204DF7CF2188561B8241D4";
     internal const string Help =
-        "所选模组需要 4.11 原版程序内的更新文件。请将配套的 mmsjdy-mods.exe 和 mmsjdy-mods.pack 放在 MMSJDY.Open.exe 旁。";
+        "盖亚武器需要 4.11 原版程序中的菜单图片。请将配套的 mmsjdy-mods.exe 和 mmsjdy-mods.pack 放在 Mimi-mods.exe 旁。";
     private static readonly Lazy<Assembly> Original = new Lazy<Assembly>(ReadOriginal);
     internal static bool HasOriginal
     {
@@ -54,6 +54,27 @@ internal static class LocalAssets
         if (stream == null)
             throw new InvalidDataException("缺少原版资源 " + name);
         return stream;
+    }
+
+    private static readonly Lazy<Assembly> IconLibrary = new Lazy<Assembly>(ReadIconLibrary);
+
+    private static Assembly ReadIconLibrary()
+    {
+        using (var stream = Open("MMSJDY.DawnUI"))
+        using (var reader = new BinaryReader(stream))
+            return Assembly.ReflectionOnlyLoad(reader.ReadBytes(checked((int)stream.Length)));
+    }
+
+    internal static Stream GameIcon(string name)
+    {
+        if (HasOriginal)
+        {
+            Stream icon = IconLibrary.Value.GetManifestResourceStream(name);
+            if (icon != null)
+                return icon;
+        }
+        string fallback = name == "backrooms.ico" ? "MMSJDY.AppIcon" : "Night.ico";
+        return typeof(LocalAssets).Assembly.GetManifestResourceStream(fallback);
     }
 
     internal static BitmapSource Wallpaper()

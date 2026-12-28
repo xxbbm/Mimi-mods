@@ -18,6 +18,8 @@ internal partial class Studio
             if (active != index || pages[index] == null || pages[index].Visibility != Visibility.Visible)
                 throw new Exception("Failed to activate tab " + index);
         }
+        if (root.RowDefinitions.Count != 2 || root.ColumnDefinitions[0].MinWidth != 86)
+            throw new Exception("DawnUI navigation is missing");
         if (mods.Count != 12 || L4Mods.order.Count != 91)
             throw new Exception("Unexpected catalog");
     }
@@ -72,6 +74,26 @@ internal static class LauncherTests
         Verify(Package.Modules.Count == 12 && Package.Files.Count == 88, "backrooms manifest");
         Verify(Package.Owners(new[] { "model", "cn" }).Contains("note"), "compatibility dependency");
         Verify(Package.Owners(new[] { "guide" }).Contains("UE4SS"), "loader dependency");
+        foreach (
+            var name in new[]
+            {
+                "ETBGuide/Scripts/main.lua",
+                "GaiaRifle/Scripts/main.lua",
+                "GaiaRifle/Scripts/confirm.png",
+                "MMSHost/Scripts/main.lua",
+                "MMSHost/enabled.txt",
+            }
+        )
+        {
+            var key = "Binaries/Win64/ue4ss/Mods/" + name;
+            using (var stream = typeof(LauncherTests).Assembly.GetManifestResourceStream(key))
+                Verify(stream != null && Package.Hash(stream) == Package.Files[key].Hash, "4.11 overlay " + name);
+        }
+        foreach (var name in new[] { "Mimi.License", "MMSJDY.DawnLicense" })
+        {
+            using (var reader = new StreamReader(Package.Resource(name)))
+                Verify(reader.ReadToEnd().Contains("PolyForm Noncommercial License 1.0.0"), "license " + name);
+        }
         bool refused = false;
         try
         {
@@ -96,14 +118,15 @@ internal static class LauncherTests
                 Package.ValidatePayload(Package.Files.Values);
             else
             {
+                Package.ValidatePayload(Package.Files.Values.Where(file => file.Owner != "gaia"));
                 refused = false;
                 try
                 {
                     Package.ValidatePayload(Package.Files.Values);
                 }
-                catch (InvalidDataException)
+                catch (InvalidDataException error)
                 {
-                    refused = true;
+                    refused = error.Message == LocalAssets.Help;
                 }
                 Verify(refused, "missing overlay never replaced by obsolete data");
             }

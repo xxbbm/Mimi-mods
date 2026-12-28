@@ -111,7 +111,7 @@ internal partial class Studio
             if (!Signal(WakeName))
                 MessageBox.Show(
                     "安装器已经在运行。请在右下角系统托盘中单击双 M 图标，或切回已打开的窗口。",
-                    "MMSJDY 模组安装器"
+                    "Mimi-mods 模组安装器"
                 );
         }
 
@@ -168,7 +168,7 @@ internal partial class Studio
             icon = new Forms.NotifyIcon
             {
                 Icon = glyph,
-                Text = "MMSJDY 模组安装器 · 单击打开，右键查看菜单",
+                Text = "Mimi-mods 模组安装器 · 单击打开，右键查看菜单",
                 ContextMenu = menu,
             };
             icon.MouseClick += IconClicked;
@@ -224,7 +224,7 @@ internal partial class Studio
                 if (icon != null)
                     icon.Visible = false;
                 owner.PlayState();
-                MessageBox.Show(owner, "无法创建托盘图标，安装器会保持打开。", "MMSJDY 模组安装器");
+                MessageBox.Show(owner, "无法创建托盘图标，安装器会保持打开。", "Mimi-mods 模组安装器");
             }
             finally
             {

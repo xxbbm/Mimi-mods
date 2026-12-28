@@ -289,7 +289,7 @@ namespace PadMapping
             var area = SystemParameters.WorkArea;
             window = new Window
             {
-                Title = "MMSJDY · 按键宏",
+                Title = "Mimi-mods · 按键宏",
                 Owner = hub.owner,
                 Icon = hub.owner.Icon,
                 ShowInTaskbar = false,
@@ -868,7 +868,7 @@ namespace PadMapping
             Guidance();
         }
 
-        const string FileFilter = "MMSJDY 按键宏 (*.mmkeys)|*.mmkeys";
+        const string FileFilter = "Mimi-mods 按键宏 (*.mmkeys)|*.mmkeys";
 
         void Import()
         {

@@ -94,6 +94,7 @@ internal partial class Studio : Window
                 move.X = num;
             }
             AutomationProperties.SetItemStatus(this, value ? "已开启" : "已关闭");
+            DawnUI.SwitchStyle(this, anim);
         }
     }
 
@@ -1147,8 +1148,8 @@ internal partial class Studio : Window
         Viewbox viewbox = I("logo", 27.0, "Paper", 2.0);
         StackPanel stackPanel = Line(
             viewbox,
-            Pad(T("MMSJDY", 17.0, "Paper", true), 9.0),
-            Pad(T("v4.11 · Open", 12.0, "Paper"), 10.0, 2.0)
+            Pad(T("Mimi-mods", 17.0, "Paper", true), 9.0),
+            Pad(T("v4.11", 12.0, "Paper"), 10.0, 2.0)
         );
         stackPanel.Children[2].Opacity = 0.77;
         stackPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
@@ -1257,6 +1258,7 @@ internal partial class Studio : Window
             Fit();
             PositionArt();
             Fade(art, 0.32, 1.0, 220);
+            DawnUI.PreviewChanged(this);
         }
     }
 
@@ -1443,6 +1445,7 @@ internal partial class Studio : Window
                 );
             }
             syncing = false;
+            DawnUI.SettingsChanged(this);
         }
     }
 
@@ -1693,7 +1696,7 @@ internal partial class Studio : Window
         testing = test;
         prefDir = settings;
         ReadSettings();
-        base.Title = "逃离后室 · 模组管理器";
+        base.Title = "Mimi-mods · 逃离后室模组管理器";
         base.FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI, Segoe UI");
         base.FontSize = 13.0;
         using (Icon icon = TrayHost.WindowIcon(Assembly.GetExecutingAssembly().Location))
@@ -1877,6 +1880,7 @@ internal partial class Studio : Window
         base.PreviewMouseDown += MousePress;
         base.PreviewMouseWheel += WheelPressed;
         TrayHost.Attach(this);
+        DawnUI.Attach(this);
     }
 
     private void BadShader(object sender, EventArgs e)
@@ -1989,6 +1993,7 @@ internal partial class Studio : Window
         {
             Reveal(pages[idx]);
         }
+        DawnUI.PageChanged(this);
     }
 
     private bool Dialog(string title, string message, string ok, bool question, bool danger = false)
@@ -2342,6 +2347,7 @@ internal partial class Studio : Window
         bool isEnabled2 = (remove.IsEnabled = manager != null && !busy && !pending);
         button3.IsEnabled = isEnabled2;
         undo.IsEnabled = !busy && manager != null && canRestore;
+        DawnUI.UpdateCounts(this);
         if (busy || manager == null || pending)
         {
             if (!busy && !pending && manager == null)
