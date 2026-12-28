@@ -1,6 +1,12 @@
 [CmdletBinding()]
-param([string]$PreviousLauncher,[string]$PreviousUpdate,[string]$Previous4121)
+param([string]$PreviousLauncher,[string]$PreviousUpdate,[string]$Previous4121,[string]$Previous4122)
 $ErrorActionPreference='Stop'
+if ($Previous4122) {
+    $Previous4122=(Resolve-Path -LiteralPath $Previous4122).Path
+    if ((Get-FileHash -LiteralPath $Previous4122 -Algorithm SHA256).Hash -cne '615D970DCD14C3D2CD5B6448549957B6A53539F9B9FE09A7BC52DF54E088E0A3') {
+        throw 'Expected the released Mimi-mods 4.11.2.2 executable.'
+    }
+}
 if ($Previous4121) {
     $Previous4121=(Resolve-Path -LiteralPath $Previous4121).Path
     if ((Get-FileHash -LiteralPath $Previous4121 -Algorithm SHA256).Hash -cne '7BE9A4FB73E7653A04D350E3D04A1AE86BA0B2D726044DD88162C761BC838CAC') {
@@ -23,7 +29,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $setup=Get-Item -LiteralPath bin\Mimi-mods-Setup.exe
     $app=Get-Item -LiteralPath bin\Mimi-mods.exe
-    $version='4.11.2.2'
+    $version='4.11.2.3'
     if ($setup.VersionInfo.FileVersion -ne $version -or $app.VersionInfo.FileVersion -ne $version) {
         throw 'Unexpected product version.'
     }
@@ -97,6 +103,10 @@ try {
     if($Previous4121){
         $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.1') -Force
         Copy-Item -LiteralPath $Previous4121 -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
+    }
+    if($Previous4122){
+        $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.2') -Force
+        Copy-Item -LiteralPath $Previous4122 -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
     }
     $notices=foreach($file in 'LICENSE','LICENSES\Core-MIT.txt','THIRD_PARTY\DawnUI.md','THIRD_PARTY\UiverseGalaxy.txt','THIRD_PARTY\ViGEm.NET.txt','THIRD_PARTY\WebView2-LICENSE.txt','THIRD_PARTY\WebView2-NOTICE.txt','THIRD_PARTY\ViGEmBus.txt'){
         [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)

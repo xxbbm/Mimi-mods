@@ -42,11 +42,21 @@ internal static class DownloadTests
         Assert(Downloader.Total(true) - Downloader.Total(false) == 2769116270L, "optional download length");
         Assert(Downloader.All.Select(p => p.Name).Distinct().Count() == Downloader.All.Length, "duplicate name");
         Assert(Downloader.All.Last().Name == "Mimi-mods.exe", "application name");
-        Assert(Downloader.Prefixes.Length >= 6 && Downloader.Prefixes[0] == "", "direct route + five alternatives");
+        var mirrors = Enumerable.Range(1,Downloader.Prefixes.Length-1).ToArray();
+        Assert(mirrors.Length >= 12 && Downloader.Prefixes[0] == "", "direct route and twelve or more mirrors");
         Assert(Downloader.Prefixes.Skip(1).All(x => new Uri(x).Scheme == "https"), "non HTTPS mirror");
         Assert(Downloader.Prefixes.Distinct().Count() == Downloader.Prefixes.Length, "duplicate mirror");
-        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.2/") && Downloader.Release.EndsWith("/v4.11/")
-            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.2/Mimi-mods.exe"
+        foreach (int route in mirrors)
+        {
+            var origin=new Uri(Downloader.Prefixes[route]);
+            Assert(origin.GetLeftPart(UriPartial.Authority)+"/"==origin.AbsoluteUri &&
+                   origin.IsDefaultPort && origin.UserInfo=="" && !origin.IsLoopback,"expected a public mirror root");
+            foreach (var part in Downloader.All)
+                Assert(Downloader.Source(route,part)==origin.AbsoluteUri+
+                    (part.Group=="app"?Downloader.AppRelease:Downloader.Release)+part.Name,"wrong mirror URL");
+        }
+        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.3/") && Downloader.Release.EndsWith("/v4.11/")
+            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.3/Mimi-mods.exe"
             && Downloader.SitePack == "https://mimi.pwpxx.top/dist/v4.11/","component versions");
         int sample=Downloader.SampleSize;
         double fast=Downloader.Estimate(100663296,sample,1200,32);
@@ -55,16 +65,17 @@ internal static class DownloadTests
         Assert(Downloader.Pick(double.PositiveInfinity,slow)==-1 &&
                Downloader.Pick(fast,double.PositiveInfinity)==0 &&
                Downloader.Pick(double.PositiveInfinity,double.PositiveInfinity)==0,"one or both probes blocked");
-        Assert(Downloader.RouteOrder(-1).SequenceEqual(new[]{-1,0,1,2,3,4,5,-1}),"website first");
-        Assert(Downloader.RouteOrder(0).SequenceEqual(new[]{0,-1,1,2,3,4,5,0}),"origin first");
-        Assert(Downloader.RouteOrder(3).SequenceEqual(new[]{3,0,-1,1,2,4,5,3}),"sticky fallback");
+        Assert(Downloader.RouteOrder(-1).SequenceEqual(new[]{-1,0}.Concat(mirrors).Concat(new[]{-1})),"website first");
+        Assert(Downloader.RouteOrder(0).SequenceEqual(new[]{0,-1}.Concat(mirrors).Concat(new[]{0})),"origin first");
+        Assert(Downloader.RouteOrder(3).SequenceEqual(new[]{3,0,-1}.Concat(mirrors.Where(r=>r!=3)).Concat(new[]{3})),"sticky fallback");
         var ranked=Downloader.Rank(new[]{0,-1,1,5},new[]{slow,double.PositiveInfinity,fast,double.NaN});
         Assert(ranked.SequenceEqual(new[]{1,0}),"ignore unavailable probes");
-        Assert(Downloader.Candidates(1,ranked,false).SequenceEqual(new[]{1,0,2,3,4,5,1}),"volume routes without CDN");
-        Assert(Downloader.Candidates(5,new[]{-1,5,1},false).SequenceEqual(new[]{5,-1,1,0,2,3,4,5}),"sticky source and enabled CDN");
-        Assert(Downloader.Candidates(0,new int[0],false).SequenceEqual(new[]{0,1,2,3,4,5,0}),"failed probes still try all mirrors");
+        Assert(Downloader.Candidates(1,ranked,false).SequenceEqual(new[]{1,0}.Concat(mirrors.Skip(1)).Concat(new[]{1})),"volume routes without CDN");
+        Assert(Downloader.Candidates(5,new[]{-1,5,1},false).SequenceEqual(
+            new[]{5,-1,1,0}.Concat(mirrors.Where(r=>r!=1 && r!=5)).Concat(new[]{5})),"sticky source and enabled CDN");
+        Assert(Downloader.Candidates(0,new int[0],false).SequenceEqual(new[]{0}.Concat(mirrors).Concat(new[]{0})),"failed probes still try all mirrors");
         Assert(Downloader.Candidates(-2,new[]{-2,0},true).Contains(-1) &&
-               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.2/Mimi-mods.exe","site alias fallback");
+               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.3/Mimi-mods.exe","site alias fallback");
         var canceled=new CancellationToken(true);
         try { Downloader.Fastest("invalid","invalid",100663296,canceled); throw new Exception("expected cancellation"); }
         catch(OperationCanceledException) { }
@@ -99,27 +110,38 @@ internal static class DownloadTests
         long ms=0;
         var d = new Downloader(Path.GetTempPath(),false,delegate{},CancellationToken.None);
         d.TestClock = () => ms;
-        int active=0, seen=0;
+        int active=0, last=Downloader.Prefixes.Length-1;
+        var seen = new System.Collections.Generic.HashSet<int>();
         d.TestProbe=(route,cancel) => {
             Assert(Interlocked.Increment(ref active)<=Downloader.ProbeLimit,"probe fan-out");
             try
             {
-                lock(hits) seen |= 1 << (route+1);
+                lock(seen) Assert(seen.Add(route),"repeated probe");
                 Thread.Sleep(12);
-                return route==-1?Double.PositiveInfinity:route==4?100:500;
+                return route==last?100:Double.PositiveInfinity;
             }
             finally { Interlocked.Decrement(ref active); }
         };
         var order = d.Measure(Downloader.All[0], CancellationToken.None);
-        Assert(order.Length==6 && order[0]==4 && seen==127 && active==0,"visit all routes including mirror 4");
-        d.PauseRoute(4,120);
-        seen=0;
+        var all=Enumerable.Range(-1,last+2);
+        Assert(order.SequenceEqual(new[]{last}) && seen.SetEquals(all) && active==0,"last mirror reachable with old routes offline");
+        seen.Clear();
+        Assert(d.Measure(Downloader.All.Last(),CancellationToken.None).SequenceEqual(new[]{last}) &&
+            seen.SetEquals(all.Concat(new[]{-2})),"launcher also tries new mirrors");
+        d.PauseRoute(last,120);
+        seen.Clear();
         ms=119000;
-        Assert(!d.Measure(Downloader.All[0], CancellationToken.None).Contains(4) && seen==95,
+        Assert(!d.Measure(Downloader.All[0], CancellationToken.None).Any() && seen.SetEquals(all.Where(n=>n!=last)),
             "busy source excluded even from probes");
         ms=122000;
-        Assert(d.Available(4),"expired backoff");
-        Console.WriteLine("PASS bounded probes, fast mirror 4, near-tie spread, 429/503 cooldown and speed thresholds.");
+        Assert(d.Available(last),"expired backoff");
+        int started=0;
+        d.TestProbe=(route,cancel) => { Interlocked.Increment(ref started); return 20; };
+        order=d.Measure(Downloader.All[0],CancellationToken.None);
+        Assert(order.Length>=Downloader.ProbeTarget && started<=Downloader.ProbeTarget+Downloader.ProbeLimit-1,
+            "a healthy network must not probe every mirror");
+        Assert(Downloader.SampleSize * (last+3) <= 1024*1024,"probe budget per group");
+        Console.WriteLine("PASS bounded probes, new mirrors, near-tie spread, 429/503 cooldown and speed thresholds.");
     }
 
     sealed class TimedStream : MemoryStream
@@ -161,9 +183,9 @@ internal static class DownloadTests
                 {
                     int n=calls++;
                     Assert(offset==4096*n,"must preserve every slow prefix when switching");
-                    if(allSlow && n==7)
+                    if(allSlow && n==Downloader.Prefixes.Length+1)
                         Assert(url==Downloader.Prefixes[2]+Downloader.Release+part.Name,"best sustained slow route");
-                    Assert(n<8,"unbounded retries");
+                    Assert(n<Downloader.Prefixes.Length+2,"unbounded retries");
                     int delay=allSlow ? (n==3?6050:11000) : n<2?6250:1;
                     return new TimedStream(data,offset,()=>ms+=delay);
                 };
@@ -171,7 +193,7 @@ internal static class DownloadTests
                 using(var output=new FileStream(location,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose))
                 {
                     d.Fetch(part,output,0,0,"test");
-                    Assert(calls==(allSlow ? 8 : 3) && output.Length==data.Length,"bounded completion");
+                    Assert(calls==(allSlow ? Downloader.Prefixes.Length+2 : 3) && output.Length==data.Length,"bounded completion");
                 }
             });
             Console.WriteLine("PASS 100 simulated installs (up to 12 parallel), two slow routes, all slow, exact offsets and final hashes.");

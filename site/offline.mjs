@@ -1,9 +1,13 @@
 // Optional desktop-browser download. The ordinary link always stays usable.
 // The signed-in session, cookies and referring page are never sent to a mirror.
-export const version = '4.11.2.2'
+export const version = '4.11.2.3'
 export const file = 'Mimi-mods-' + version + '-Backrooms-Offline.zip'
 const source = 'https://github.com/xxbbm/Mimi-mods/releases/download/v' + version + '/' + file
-const mirrors = ['https://gh-proxy.org/', 'https://gh-proxy.com/', 'https://fastgit.cc/']
+// Only hosts that serve cross-origin byte ranges AND expose Content-Range.
+const mirrors = [
+  'https://gh-proxy.org/', 'https://gh-proxy.com/', 'https://fastgit.cc/',
+  'https://gh.monlor.com/', 'https://ghm.078465.xyz/'
+]
 const chunkSize = 4 * 1024 * 1024
 
 export function checkIndex(index) {

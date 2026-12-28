@@ -43,7 +43,7 @@ internal static class UpdateTests
             byte[] payload=Metadata("v"+version,digest,setup.Length);
             var latest=ReleaseUpdate.Parse(payload);
             Require(latest.Ready&&!latest.Newer && latest.Number==ReleaseUpdate.Current,"same version");
-            Require(ReleaseUpdate.Parse(Metadata("v4.11.2.3",digest,1)).Newer,"four part revision");
+            Require(ReleaseUpdate.Parse(Metadata("v4.11.2.4",digest,1)).Newer,"four part revision");
             Require(!ReleaseUpdate.Parse(Metadata("v4.11.2",digest,1)).Newer,"old three part tag");
             Require(ReleaseUpdate.Check(u=>u==ReleaseUpdate.Alias+"api/latest"?payload:new byte[0],new Version(4,11,1,0)).Number==latest.Number,"Vercel alias check");
             Require(latest.Routes().Contains(ReleaseUpdate.Alias+ReleaseUpdate.Installer),"Vercel alias installer");
@@ -85,6 +85,16 @@ internal static class UpdateTests
             try{latest.Save(folder,u=>setup,token);throw new Exception("overwrote user file");}
             catch(IOException){}
             Require(File.ReadAllText(path)=="local test file","preserve local file");
+            File.Delete(path);
+            var mirrors=Downloader.Prefixes.Skip(1).Select(p=>p+latest.Origin).ToArray();
+            Require(latest.Routes().Skip(3).SequenceEqual(mirrors),"installer mirrors match the launcher");
+            attempts=0;
+            path=latest.Save(folder,url=>{
+                attempts++;
+                if(url!=mirrors.Last())throw new WebException("offline");
+                return setup;
+            },token);
+            Require(attempts==3+mirrors.Length && latest.Matches(path),"update via last available mirror");
             File.Delete(path);
             try{latest.Save(folder,u=>wrong,token);throw new Exception("accepted damaged file");}
             catch(IOException){}

@@ -21,12 +21,12 @@ test('all pinned volumes are opt-in 307 responses, without any content relay',()
   }
 })
 test('offline ZIP uses GitHub until the matching object is ready',()=>{
-  const file='Mimi-mods-4.11.2.2-Backrooms-Offline.zip'
+  const file='Mimi-mods-4.11.2.3-Backrooms-Offline.zip'
   const req=new Request(url+file)
   for(const enabled of [false,true]) {
     const r=delivery(req,enabled)
     assert.equal(r.status,307)
-    assert.equal(r.headers.get('Location'),(enabled?'https://dl.pwpxx.top':'https://github.com/xxbbm/Mimi-mods')+'/releases/download/v4.11.2.2/'+file)
+    assert.equal(r.headers.get('Location'),(enabled?'https://dl.pwpxx.top':'https://github.com/xxbbm/Mimi-mods')+'/releases/download/v4.11.2.3/'+file)
   }
 })
 test('only the release artifact allowlist can be requested',()=>{
@@ -46,10 +46,12 @@ test('the limited CDN setting keeps all 28 optional volumes off the paid host',(
     assert.equal(delivery(req,'false').status,204)
     assert.equal(delivery(req,undefined).status,204)
   }
-  const prior='Mimi-mods-4.11.2.1-Backrooms-Offline.zip'
-  assert.equal(delivery(new Request(url+prior),'1').headers.get('location'),
-    'https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/'+prior)
-  const current='Mimi-mods-4.11.2.2-Backrooms-Offline.zip'
+  for (const v of ['4.11.2.1','4.11.2.2']) for (const mode of [undefined,'backrooms','1']) {
+    const prior='Mimi-mods-'+v+'-Backrooms-Offline.zip'
+    assert.equal(delivery(new Request(url+prior),mode).headers.get('location'),
+      'https://github.com/xxbbm/Mimi-mods/releases/download/v'+v+'/'+prior)
+  }
+  const current='Mimi-mods-4.11.2.3-Backrooms-Offline.zip'
   assert.equal(delivery(new Request(url+current),'backrooms').headers.get('location'),
-    'https://dl.pwpxx.top/releases/download/v4.11.2.2/'+current)
+    'https://dl.pwpxx.top/releases/download/v4.11.2.3/'+current)
 })

@@ -17,11 +17,14 @@ internal sealed class Downloader
     // Fixed HTTPS endpoints only. Each route uses the same locally pinned length and hash.
     internal static readonly string[] Prefixes = {
         "", "https://gh-proxy.com/", "https://ghproxy.net/",
-        "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/"
+        "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/",
+        "https://gh.monlor.com/", "https://ghm.078465.xyz/", "https://ghproxy.icu/",
+        "https://git.yylx.win/", "https://gh.dpik.top/", "https://proxy.gitwarp.top/",
+        "https://hub.glowp.xyz/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.2/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.2/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.2/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.3/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.3/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.3/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
@@ -332,10 +335,11 @@ internal sealed class Downloader
         return true;
     }
 
-    // Probe once per resource group, then test the smaller launcher separately. A 128 KiB
-    // cap lets us cover all five mirrors without increasing the usual probe budget.
-    internal const int SampleSize = 128 * 1024;
+    // Each group has one short race, with a single connection for the actual file.
+    // Stop at four usable results rather than contacting every public host by default.
+    internal const int SampleSize = 64 * 1024;
     internal const int ProbeLimit = 4;
+    internal const int ProbeTarget = 4;
     internal const int WindowMs = 6000;
     readonly Random random = new Random(Guid.NewGuid().GetHashCode());
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -405,13 +409,13 @@ internal sealed class Downloader
 
     static double Probe(string url, long length, CancellationToken cancel, Action<HttpWebResponse> busy = null)
     {
-        int requested = (int)Math.Min(length, length < 1048576 ? 65536 : SampleSize);
+        int requested = (int)Math.Min(length, SampleSize);
         var watch = Stopwatch.StartNew();
         try
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.2";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.3";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -505,21 +509,23 @@ internal sealed class Downloader
         double sample;
         lock (unavailableUntil)
         {
-            // Vary which two mirrors start in the first wave when many users install.
-            candidates = (part.Group == "app" ? new[]{ 0, -1, -2 }
-                : new[]{ 0, -1 }.Concat(Enumerable.Range(1, Prefixes.Length - 1)
-                    .OrderBy(n => random.Next())).ToArray()).Where(Available).ToArray();
+            // Keep GitHub and the website in the first wave. Rotate the mirrors
+            // for every group, including the executable, to spread concurrent installs.
+            var primary = part.Group == "app" ? new[]{ 0, -1, -2 } : new[]{ 0, -1 };
+            candidates = primary.Concat(Enumerable.Range(1, Prefixes.Length - 1)
+                .OrderBy(n => random.Next())).Where(Available).ToArray();
             sample = random.NextDouble();
         }
         var times = Enumerable.Repeat(double.PositiveInfinity, candidates.Length).ToArray();
-        int next = -1;
+        int next = -1, good = 0;
+        var enough = new TaskCompletionSource<bool>();
         using (var stop = CancellationTokenSource.CreateLinkedTokenSource(token))
         {
             stop.CancelAfter(6000);
             var cancel = stop.Token;
             var workers = Enumerable.Range(0, Math.Min(ProbeLimit, candidates.Length)).Select(i => Task.Run(() =>
             {
-                while (!cancel.IsCancellationRequested)
+                while (!cancel.IsCancellationRequested && !enough.Task.IsCompleted)
                 {
                     int index = Interlocked.Increment(ref next);
                     if (index >= candidates.Length) break;
@@ -533,11 +539,16 @@ internal sealed class Downloader
                         else
 #endif
                             cost = Probe(Source(route,part), part.Length, deadline.Token, r => Busy(route,r));
-                        lock (times) times[index] = cost;
+                        lock (times)
+                        {
+                            times[index] = cost;
+                            if (cost >= 0 && !double.IsInfinity(cost) && ++good == ProbeTarget)
+                                enough.TrySetResult(true);
+                        }
                     }
                 }
             })).ToArray();
-            try { Task.WaitAll(workers, 6100, cancel); }
+            try { Task.WaitAny(new Task[]{ Task.WhenAll(workers), enough.Task }, 6100, cancel); }
             catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
             finally { stop.Cancel(); }
             token.ThrowIfCancellationRequested();
@@ -732,7 +743,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.2";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.3";
         req.Timeout = 6000;
         req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;

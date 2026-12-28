@@ -20,7 +20,7 @@ test('same-origin versioned checksum index and mirror CSP',()=>{
   assert.ok(web.includes(file) && web.includes('src="/offline.mjs"') && web.includes(version))
   const config = JSON.parse(readFileSync(new URL('../site/vercel.json',import.meta.url)))
   const policy = config.headers.at(-1).headers.find(v=>v.key==='Content-Security-Policy').value
-  assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc;"))
+  assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz;"))
 })
 test('a corrupt block and a stalled mirror cannot replace the verified prefix',async()=>{
   const written=[], attempts=[], urls=[]
@@ -41,11 +41,25 @@ test('a corrupt block and a stalled mirror cannot replace the verified prefix',a
   assert.equal(new Set(urls).size,3)
   assert.deepEqual(Buffer.concat(written),bytes)
 })
+test('new mirrors serve a verified continuation when all three old routes fail',async()=>{
+  const origins=[], written=[]
+  const request=async(url,options)=>{
+    origins.push(new URL(url).hostname)
+    if (origins.length<=3) throw new TypeError('offline')
+    if (origins.length===4) return reply(bytes.subarray(0,8))
+    assert.equal(options.headers.Range,'bytes=5-16')
+    return reply(bytes.subarray(5),5)
+  }
+  await transfer(index,{write:b=>written.push(Buffer.from(b))},new AbortController().signal,()=>{},request,()=>0)
+  assert.deepEqual(origins,['gh-proxy.org','gh-proxy.com','fastgit.cc','gh.monlor.com','ghm.078465.xyz'])
+  assert.deepEqual(Buffer.concat(written),bytes)
+})
 test('HTTP 429, bad range, unexpected 200 and a write failure never produce success',async()=>{
   let attempts=0,writes=0
-  const request=async()=>[new Response(null,{status:429}),reply(bytes,2),new Response(bytes)][attempts++]
+  const request=async()=>[new Response(null,{status:429}),reply(bytes,2),new Response(bytes),
+    new Response(null,{status:503}),reply(Buffer.from('wrong'))][attempts++]
   await assert.rejects(transfer(index,{write:()=>writes++},new AbortController().signal,()=>{},request))
-  assert.equal(attempts,3)
+  assert.equal(attempts,5)
   assert.equal(writes,0)
   attempts=0
   await assert.rejects(transfer(index,{write:()=>{throw Error('Disk unavailable')}},
