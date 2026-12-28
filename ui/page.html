@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; media-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Mimi-mods</title>
+<style>/*assets*/
+/*styles*/</style>
+</head>
+<body>
+<main id="frame" aria-label="Mimi-mods 启动器">
+<div id="app">
+<div id="base" class="shell" data-night="0" data-palette="3" data-icon="auto">
+<div class="paper"><div></div></div>
+<div id="workspace">
+<aside>
+<button class="brand" data-a="credits" aria-label="关于 Mimi-mods"><i class="brand-pic"></i></button>
+<nav aria-label="切换页面"><i class="inkplate"></i>
+<button data-a="nav/back" aria-label="逃离后室"><i class="game-icon backPic"></i>后室</button>
+<button data-a="nav/keys" aria-label="后室按键"><span data-ico="keyboard"></span>按键</button>
+<button data-a="nav/left" aria-label="求生之路 2"><i class="game-icon leftPic"></i>求生 2</button>
+<button data-a="nav/look" aria-label="外观设置"><span data-ico="palette"></span>外观</button>
+</nav>
+<button class="dayNight" id="moon" data-a="night" aria-label="切换夜间模式"><span data-ico="moon"></span><span data-ico="sun"></span></button>
+</aside>
+<header>
+<button class="wordmark" data-a="nav/back">Mimi-mods</button><i class="vline"></i><div id="heading">模组库</div>
+<div id="tools"></div>
+<div class="caption"><button data-a="min" aria-label="最小化" data-ico="minus"></button><button data-a="maximize" aria-label="最大化" data-ico="square"></button><button data-a="exit" aria-label="关闭" data-ico="x"></button></div>
+</header>
+<section id="home" class="page">
+<div id="banner" class="banner">
+<div id="room" aria-label="逃离后室走廊"><canvas id="scene" width="1202" height="201" aria-hidden="true"></canvas></div>
+<div id="skyline" aria-label="求生之路 2 黄昏大桥"></div>
+<div class="banner-caption"><strong id="eyebrow">ESCAPE THE BACKROOMS</strong><h1 id="gameTitle">逃离后室</h1><span id="summary"></span></div>
+<div id="hero-action"></div>
+</div>
+<div id="homeTools">
+<h2 class="overTools">快捷工具</h2>
+<button id="pad" type="button" data-a="nav/pad" class="device" aria-label="手柄映射"><i class="padPic"></i><b>手柄映射</b></button>
+<button id="macro" type="button" data-a="nav/macro" class="device" aria-label="按键宏"><i class="macroPic"></i><b>按键宏</b></button>
+</div>
+<div id="library" hidden></div>
+<div class="listTitle"><h2 id="deckTitle">全部模组</h2><i class="vline"></i><span id="count"></span><span id="pageNav"></span></div>
+<div id="bulk"><button>全选</button><button>反选</button><button>清空</button><button><span data-ico="undo"></span>还原选择</button></div>
+<section id="deck" aria-label="全部模组"></section>
+<div id="gamefoot"></div>
+</section>
+<section id="sub" class="page" hidden></section>
+<div class="signature"><i></i><b>MM</b><span>作者</span><button data-a="credits">米米世界大玉</button></div>
+</div>
+<div id="popups"></div><div id="messages" role="status" aria-live="polite"></div>
+</div>
+<div id="envelope"></div>
+<div id="pointer" hidden><svg viewBox="0 0 24 28"><path d="M3 2 21 17l-8 .6 4.2 7.3-4.8 2L8.5 19 3 24Z" stroke="white" stroke-width="1.6" stroke-linejoin="round" fill="#151921"/></svg></div>
+</div>
+</main>
+<script>/*script*/</script>
+</body>
+</html>

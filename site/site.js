@@ -21,7 +21,10 @@ for (let i = 0; i < 31; i++) {
 const previews = all('.tabs button')
 const pill = one('.tabs .pill')
 const screenImage = one('#screenImage')
-const zoom = one('#zoom')
+const frame = one('#live iframe')
+const pages = ['back','keys','pad','macro','look','left']
+const send = data => frame.contentWindow?.postMessage({mimi:1,...data},'*')
+let ready = false, expanded = false
 let active = 0
 // The front edge moves first. The rear catches up using DawnUI's two spring settings.
 function spring(t,k,d) {
@@ -56,14 +59,15 @@ function swap(img, name, alt, direction) {
   img.animate([{opacity:.48,transform:'translateX('+(direction*14)+'px)'},{opacity:1,transform:'none'}],
     {duration:320,easing:'cubic-bezier(.17,.75,.22,1)'})
 }
-function pick(index) {
+function pick(index,fromApp=false) {
   index = Math.max(0, Math.min(index, previews.length-1))
   if (index === active) return
   const tab = previews[index]
   slide(active,index)
   previews.forEach(button => button.setAttribute('aria-pressed',String(tab === button)))
-  swap(screenImage,tab.dataset.pic,tab.dataset.caption,Math.sign(index-active))
+  if (!ready) swap(screenImage,tab.dataset.pic,tab.dataset.caption,Math.sign(index-active))
   active = index
+  if (ready && !fromApp) send({page:pages[index]})
 }
 previews.forEach((tab,index) => {
   tab.addEventListener('click', () => pick(index))
@@ -75,30 +79,112 @@ previews.forEach((tab,index) => {
   })
 })
 addEventListener('resize',() => slide(active,active))
-let origin
-let swiped = false
-one('.screen').addEventListener('pointerdown',e => {
-  swiped = false
-  origin = e.clientX
+const screenBox = one('#live')
+const stage = one('.stage')
+const toggleSize = one('.expand')
+const theme = one('.theme')
+const doc = document.documentElement
+let dark = false, inFlight, resting, last, desired
+try { dark = localStorage.getItem('mimi-site-theme')==='dark' } catch {}
+function applyMode() {
+  doc.classList.toggle('night',dark)
+  theme.setAttribute('aria-label',dark?'切换至日间模式':'切换至夜间模式')
+  theme.setAttribute('aria-pressed',String(dark))
+  one('.theme use').setAttribute('href',dark?'#sun':'#moon')
+  one('meta[name=theme-color]').content=dark?'#191b23':'#f9fafc'
+}
+applyMode()
+async function changeMode(next,fromFrame=false) {
+  if (next===dark) return
+  dark=next
+  try { localStorage.setItem('mimi-site-theme',dark?'dark':'light') } catch {}
+  if (!fromFrame && ready) send({night:dark})
+  if (!motion() || !document.startViewTransition) { applyMode(); return }
+  if (inFlight) inFlight.skipTransition()
+  const t=(fromFrame?frame:theme).getBoundingClientRect()
+  const x=t.x+t.width*(fromFrame ? .045 : .5), y=t.y+t.height*(fromFrame ? .95 : .5)
+  const r=Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)))
+  const circles=[0,r].map(n=>'circle('+n+'px at '+x+'px '+y+'px)')
+  const transition=inFlight=document.startViewTransition(applyMode)
+  try {
+    await transition.ready
+    if (transition!==inFlight) return
+    doc.animate({clipPath:next?circles:circles.reverse()},{
+      duration:590,easing:'cubic-bezier(.19,.76,.21,1)',pseudoElement:next?'::view-transition-new(root)':'::view-transition-old(root)'
+    })
+    await transition.finished
+  } catch { applyMode() }
+  if(transition===inFlight)inFlight=null
+}
+theme.addEventListener('click',()=>changeMode(!dark))
+function rest() {
+  clearTimeout(resting)
+  stage.classList.remove('aim')
+  stage.style.removeProperty('--rx')
+  stage.style.removeProperty('--ry')
+  stage.style.removeProperty('--tx')
+  stage.style.removeProperty('--ty')
+}
+function aim([x,y]) {
+  if(expanded || !motion())return
+  const u=2*x-1,v=2*y-1
+  stage.classList.add('aim')
+  stage.style.setProperty('--rx',(-v*1.1)+'deg')
+  stage.style.setProperty('--ry',(u*1.8-1)+'deg')
+  stage.style.setProperty('--tx',u*10+'px')
+  stage.style.setProperty('--ty',v*7+'px')
+}
+stage.addEventListener('pointerleave',()=>{resting=setTimeout(rest,95)})
+function enlarge(on) {
+  if (expanded===on) return
+  expanded=on;rest()
+  const showcase=one('.showcase'), pos=showcase.getBoundingClientRect()
+  if(on) {
+    last=document.activeElement
+    one('.hero').style.minHeight=one('.hero').offsetHeight+'px'
+  }
+  doc.classList.toggle('enlarged',on)
+  if(!on)one('.hero').style.removeProperty('min-height')
+  all('header,.copy,.guide,.faq,footer').forEach(el=>el.inert=on)
+  toggleSize.setAttribute('aria-expanded',String(on))
+  one('.expand span').textContent=on?'退出放大':'放大操作'
+  if(ready)send({expanded:on})
+  if(on)toggleSize.focus({preventScroll:true})
+  else last?.focus({preventScroll:true})
+  slide(active,active)
+  if(motion()) {
+    const r=showcase.getBoundingClientRect()
+    stage.animate([{opacity:.75,transform:'scale('+Math.max(.8,Math.min(1.1,pos.width/r.width))+')'},{opacity:1,transform:'none'}],{duration:330,easing:'cubic-bezier(.2,.7,.25,1)'})
+  }
+}
+toggleSize.addEventListener('click',()=>enlarge(!expanded))
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded)enlarge(false)})
+one('.showcase').addEventListener('click',e=>{if(expanded&&e.target===e.currentTarget)enlarge(false)})
+addEventListener('message',e=>{
+  const d=e.data
+  if(e.source!==frame.contentWindow || d?.mimi!==1) return
+  if(d.ready){
+    ready=true
+    screenBox.classList.add('live')
+    one('.live-note>span').textContent='在线体验 · 不会改动电脑文件'
+    send({night:dark,page:pages[active],expanded})
+    return
+  }
+  if(!ready)return
+  if(d.close && expanded)enlarge(false)
+  if(d.expand)enlarge(!expanded)
+  if(typeof d.night==='boolean')changeMode(d.night,true)
+  if(pages.includes(d.page))pick(pages.indexOf(d.page),true)
+  if(d.rest)rest()
+  if(Array.isArray(d.point)&&d.point.length===2&&d.point.every(n=>Number.isFinite(n)&&n>=0&&n<=1)) {
+    clearTimeout(resting)
+    aim(d.point)
+  }
 })
-one('.screen').addEventListener('pointerup',e => {
-  const shift = origin - e.clientX
-  if (Math.abs(shift) < 42) return
-  swiped = true
-  pick(active + Math.sign(shift))
-})
-screenImage.draggable = false
-one('.screen').style.touchAction = 'pan-y pinch-zoom'
-one('.screen').addEventListener('click', e => {
-  if (swiped && e.detail) return
-  one('#zoom img').src = screenImage.src
-  one('#zoom img').alt = screenImage.alt
-  zoom.showModal()
-})
-zoom.addEventListener('click', e => { if (e.target===zoom) zoom.close() })
+setTimeout(()=>{if(!ready)one('.live-note>span').textContent='界面截图 · 体验版加载中'},9500)
 
 const steps = all('.steps button')
-const hints = ['安装器默认只选中逃离后室','打开求生之路 2 开关后，下载量变为 3.11 GB','安装完成后点击打开 Mimi-mods']
+const hints = ['安装器默认只选中逃离后室','打开求生之路 2 开关后，下载量变为 约 3.12 GB','安装完成后点击打开 Mimi-mods']
 steps.forEach((step,index) => step.addEventListener('click', () => {
   steps.forEach(s => s.setAttribute('aria-pressed',String(s===step)))
   swap(one('#stepImage'),step.dataset.step,hints[index],1)

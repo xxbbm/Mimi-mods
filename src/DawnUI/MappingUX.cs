@@ -396,7 +396,6 @@ public static partial class DawnDialogs
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(-6, 0, 0, 0),
             RenderTransformOrigin = new Point(.5, .5),
-            RenderTransform = new RotateTransform(-9),
             IsHitTestVisible = false,
         };
         title.Children.Add(padArt);

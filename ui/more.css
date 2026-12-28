@@ -1,0 +1,153 @@
+/* Left 4 Dead 2 library */
+.gameLeft .banner:before{background:linear-gradient(90deg,#180f0bc4,#1f130f42 40%,#2b181000 69%,#1b0d0922)}
+[data-night="1"] .gameLeft .banner:before{background:linear-gradient(90deg,#120d12d9,#0c0c1433 55%,#160d0d5e)}
+.libTitle{height:29px;position:absolute;top:204px;left:104px;width:218px}
+.libBody{position:absolute;top:247px;left:104px;width:218px;height:324px;padding:12px 10px 10px}
+.libBody .search{background:var(--soft);border-color:transparent;border-radius:10px;padding:0 8px}
+.libBody .search:focus-within{border-color:var(--accent)}
+.libBody .search input{min-height:31px;font-size:12.5px}
+.libraryTabs{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:38px;align-content:start;gap:5px 4px;margin-top:9px}
+.catTab{border-radius:11px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+.catTab small{font-size:10.5px;color:var(--light)}
+.catTab:hover{background:var(--hover)}
+.catTab[aria-pressed=true]{color:var(--active);background:var(--tint);font-weight:650}
+.catTab[aria-pressed=true] small{color:inherit}
+#pageNav{display:flex;align-items:center;gap:2px;margin-left:9px;line-height:14px}
+#pageNav small{font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gameLeft #count{font-size:12px;white-space:nowrap}
+.gameLeft .listTitle .vline{margin:0 9px}
+.gameLeft .listTitle h2{font-size:17px}
+.gameLeft .face b{font-size:14px}
+.gameLeft .face .label{max-width:150px}
+.gameLeft .stretch .face b{max-width:215px}
+.gameLeft .face .brief{font-size:11.75px;color:var(--muted)}
+.gameLeft #gamefoot .buttons{gap:3px}
+.noMods,.patchGrid{width:573px;height:324px;grid-column:1/-1;grid-row:1/5}
+.patchGrid{display:flex;flex-direction:column;gap:10px}
+.patchGrid>.card{flex:1}
+.patchGrid>.row .card{height:106px}
+.patchGrid>.end{padding:5px 1px}
+code{color:var(--active);font:600 14px Consolas,monospace;line-height:32px}
+.planItems{max-height:214px;overflow:auto;padding-right:7px}
+.planItems>div{display:flex;align-items:center;justify-content:space-between;gap:12px;line-height:25px}
+.planItems small{font-size:11.5px;white-space:nowrap;color:var(--muted)}
+.planItems span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choiceLine{display:flex;gap:16px;align-items:center;padding:4px 0}
+.choiceLine h4{min-width:93px}
+.recGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 8px}
+.recGrid label{display:flex;align-items:center;gap:4px;border-radius:12px;background:var(--card);padding:5px 7px 5px 12px}
+.recGrid select{flex:1;padding:4px 6px;min-height:33px;background-color:var(--faint);border:none;font-size:12.5px}
+.recGrid b{min-width:78px;font-size:12.5px}
+.reportNumbers{display:grid;gap:9px;grid-template-columns:repeat(3,1fr)}
+.reportNumbers div{text-align:center;background:var(--card);border-radius:14px;padding:14px;color:var(--muted)}
+.reportNumbers b{font-size:23px;color:var(--active);display:block}
+/* Appearance */
+.appearance{height:100%;display:flex;flex-direction:column;gap:10px}
+.fans{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.fanBtn{display:flex;align-items:center;padding:0 14px 0 12px;gap:13px;height:74px;background:var(--frost);border-radius:17px;text-align:left}
+.fanBtn>span{margin-left:auto;color:var(--active);opacity:0;transform:scale(.7);transition:transform .28s,opacity .18s}
+.fanBtn[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.fanBtn[aria-pressed=true]>span{opacity:1;transform:scale(1)}
+.fanBtn:hover{box-shadow:inset 0 0 0 1.5px var(--edge),var(--shadow)}
+.fanBtn:hover[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent),var(--shadow)}
+.fan{width:52px;height:54px;position:relative}
+.fan i,.fan b{position:absolute}
+.fan i{border-radius:4px;width:19px;height:40px;top:9px;left:17px;transform-origin:9px 34px;box-shadow:0 0 0 .6px #0f213411,inset 0 1px 1px #fff4;transform:rotate(var(--turn));transition:transform .39s cubic-bezier(.21,1.36,.37,1) var(--delay)}
+.fanBtn:hover .fan i{transform:rotate(var(--next)) scale(1.08)}
+.fan b{height:4px;width:4px;border-radius:50%;background:#1c233894;left:24px;top:41px}
+.settingRow{display:flex;gap:10px;align-items:center;min-height:54px;padding:5px 15px}
+.settingRow .note{margin-top:2px;font-size:12px;line-height:17px}
+.settingRow+.settingRow{border-top:1px solid var(--thin)}
+.icons{width:322px}
+.icons button{padding:4px 6px!important}
+.brand-pic.whitelogo,[data-night="1"][data-icon="auto"] .brand-pic.whitelogo,[data-icon="night"] .brand-pic.whitelogo{background-image:var(--img-logo)}
+.shell .icons .brand-pic.blacklogo{background-image:var(--img-night)}
+.bgHeading{margin-top:3px}
+.paperEdit{display:flex;align-items:center;gap:16px;padding:13px 15px}
+.paperEdit.dragging{outline:2px dashed var(--accent);background:var(--selected)}
+.wallEditor{display:flex;gap:13px;width:389px;align-items:center}
+.wallSample{width:112px;height:84px;border-radius:10px;overflow:hidden;position:relative;flex-shrink:0;background:#15181b}
+.wallSample i{position:absolute;inset:0;background:var(--wall) var(--wx) var(--wy)/cover;filter:brightness(var(--wd));transform-origin:var(--wx) var(--wy);transform:scale(1.33);transition:transform .39s,filter .15s}
+.wallSample:hover i{transform:scale(1.52)}
+.wallMeta{min-width:0}
+.wallMeta b{display:block;font-size:13px}
+.wallMeta .note{margin-top:3px}
+.wallMeta button{font-size:12px}
+.settingRange{display:flex;align-items:center;gap:15px;font-size:12px;font-weight:600;height:28px;white-space:nowrap}
+.settingRange input{flex:1}
+.settingRange output{font-weight:400;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);width:34px;text-align:right}
+.ranges{flex:1;min-width:0}
+.appearance .uploadNote{font-size:11.5px;margin:-5px 3px 0}
+.appearance .toggles .settingRow{min-height:55px}
+.lookbottom{margin-top:auto}
+.licRow{padding:11px 13px;border-radius:11px;background:var(--card);display:flex;justify-content:space-between}
+.licRow:hover{color:var(--active);background:var(--selected)}
+.licRow span:last-child{color:var(--muted);font-size:12px}
+.noticeText{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12.5px/1.65 "Segoe UI",sans-serif;color:var(--muted);padding:10px;margin:0}
+.logoTiny{width:34px;height:34px;flex-shrink:0}
+.wallView{padding:10px;gap:8px}
+.wallView .dialog-top{padding:0 13px}
+.originalPic{height:519px;border-radius:15px;background:var(--wall) center/contain no-repeat #131313}
+.wallView .actions{position:absolute;bottom:21px;right:21px}
+/* Setup */
+.installLayer{backdrop-filter:blur(10px)}
+.installBox{padding:18px;gap:13px}
+.installBox .dialog-top{gap:2px;padding-left:2px}
+.installBox .dialog-top h2{font-weight:710;letter-spacing:-.6px;font-size:17px;flex:none}
+.installBox .dialog-top>.iconbtn{margin:0}
+.installBox .dialog-body{overflow:visible}
+.installBox .logoTiny{height:28px;width:28px}
+.installerScene{color:#fff;position:relative;background-image:linear-gradient(90deg,#141006db,#241c0d64 62%,#28190b22),var(--img-still);background-size:cover;background-position:center;border-radius:17px;height:114px;padding:15px 20px}
+.installerScene h2{font-size:25px;line-height:36px;letter-spacing:-.75px;margin:3px 0 1px}
+.installerScene span{color:#f8edda;font-size:11.5px;font-weight:600}
+.installerScene p{color:#f7f0e7;font-size:13px}
+.installList,.readyCard,.installWork{margin:13px 0;min-height:151px}
+.installList{padding:0 16px}
+.installerGame{display:flex;align-items:center;gap:13px;min-height:76px}
+.installerGame+.installerGame{border-top:1px solid var(--thin)}
+.installerGame b{font-size:15px}
+.installerGame p{margin-top:2px}
+.installerGame .badge{padding:1px 5px;font-size:10px;vertical-align:2px}
+.gameMini{width:44px;height:44px;flex:none;border-radius:12px}
+.installPrefs{min-height:77px;padding:2px 5px;color:var(--muted)}
+.installPrefs b{color:var(--ink)}
+.installBox .installBtn{width:100%;height:48px;font-size:15px;gap:9px;border-radius:15px;margin-top:12px}
+.installSize{font-weight:400;font-size:13px;opacity:.78;margin-left:5px}
+.installNote{text-align:center;margin-top:7px;margin-bottom:-6px}
+.installNote .bare{font-size:11.5px}
+.installWork{padding:22px 19px}
+.installWork .meter{margin:16px 0}
+.installWork strong{font-size:20px}
+.readyCard{display:flex;align-items:center;flex-direction:column;justify-content:center}
+.completeMark{border-radius:50%;width:44px;height:44px;background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);display:grid;place-items:center;animation:liftin .56s cubic-bezier(.15,1.69,.37,1);margin-bottom:10px}
+.completeMark svg{stroke-dasharray:35;animation:checkfinish .62s ease-out}
+@keyframes checkfinish{from{stroke-dashoffset:35}to{stroke-dashoffset:0}}
+.gameLeft .wideTitle:not(.stretch) .face .label{top:9px!important;white-space:normal;max-width:155px;line-height:17px;font-size:13px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-wrap:balance}
+.gameLeft .wideTitle:not(.stretch) .face .brief{top:47px}
+.gameLeft .wideTitle.stretch .face .label{top:9px!important;max-width:224px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:17.5px;font-size:13.5px}
+.gameLeft .wideTitle.stretch .long{top:49px;font-size:12.5px;line-height:19px}
+.gameLeft .wideTitle.stretch .face .tag{right:13px}
+.gameLeft .tile:not(.stretch) .face .long,.gameLeft .tile:not(.stretch) .face .keysLine{pointer-events:none}
+.kDetails{scrollbar-gutter:stable;overflow-x:hidden}
+.kDetails .boundChips{padding-left:1px}
+.keysLayout .kDetails>button.block{margin-bottom:1px}
+.kRow,.preset,.catTab,.choice,.pathOption,.gOption,.seg,.bindcell,.stepRow,.fanBtn,.installerGame{isolation:isolate}
+.kRow,.preset,.catTab,.choice,.pathOption,.gOption,.fanBtn,.installerGame,.bindcell,.keycap,.key,.checkline{position:relative}
+.kRow,.preset,.catTab,.choice,.pathOption,.key,.keycap{transition:transform .21s cubic-bezier(.2,1.45,.43,1),color .18s,box-shadow .19s,background .2s}
+.kRow:active:not(:disabled),.catTab:active:not(:disabled),.choice:active:not(:disabled){transform:scale(.975)}
+.inkdrop{position:absolute;inset:0;pointer-events:none;isolation:isolate;overflow:hidden;border-radius:inherit;z-index:4;color:var(--accent)}
+.inkdrop>i{position:absolute;display:block;border-radius:100%;background:var(--tint);box-shadow:inset 0 0 0 2px var(--edge);opacity:0;animation:inkdrop .46s cubic-bezier(.17,.74,.29,1)}
+@keyframes inkdrop{0%{opacity:.95;transform:translate(-50%,-50%) scale(0)}60%{opacity:.74}to{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.capture{overflow:hidden}
+#frame.playing{box-shadow:none}
+.modalFade{transition:opacity .22s}
+.gameLeft .wideTitle .face .label.intentional{font-size:13px;letter-spacing:-.22px;line-height:17px;max-width:156px;text-wrap:nowrap}
+.gameLeft .wideTitle.stretch .face .label.intentional{max-width:220px}
+.gameLeft .wideTitle .face .label.intentional>span{white-space:nowrap}
+.gameLeft .wideTitle .face .label{letter-spacing:-.16px}
+.withPaper.audio .paper:after{opacity:.09}
+.flyArt{display:block;position:absolute;z-index:38;filter:drop-shadow(0 7px 6px #12182922);pointer-events:none;transform-origin:center}
+.bare.red,.quiet.red{color:var(--danger)}
+.bare.red:hover,.quiet.red:hover{color:var(--danger);background:var(--dangerBg)}
+.presetTitle,.kRow{transition:color .18s,background .18s}
+.shell[data-night="1"] .primary:disabled{opacity:.53}

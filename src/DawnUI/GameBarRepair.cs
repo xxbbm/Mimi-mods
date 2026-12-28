@@ -234,6 +234,16 @@ internal static class GameBarRepair
         }
     }
 
+    internal static bool Active()
+    {
+        try
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + Name))
+                return key != null && Owns(key);
+        }
+        catch { return false; }
+    }
+
     internal static Result Run(bool undo)
     {
         lock (Gate)

@@ -24,6 +24,13 @@ internal partial class Studio
             throw new Exception("DawnUI navigation is missing");
         if (mods.Count != 12 || L4Mods.order.Count != 91)
             throw new Exception("Unexpected catalog");
+        Counter();
+        if (manager == null && !busy && !pending && (!apply.IsEnabled
+            || System.Windows.Automation.AutomationProperties.GetName(apply) != "选择游戏目录"))
+            throw new Exception("A first-time player must have a working folder choice. "
+                + System.Windows.Automation.AutomationProperties.GetName(apply) + " enabled=" + apply.IsEnabled
+                + " own=" + apply.ReadLocalValue(System.Windows.UIElement.IsEnabledProperty)
+                + " window=" + IsEnabled);
         var offer = (System.Windows.Controls.Button)DawnUI.Field(pages[3].Tag, "recommended");
         string expected = PackWindow.HasOptional ? "一键安装推荐模组" : "下载模组包";
         if (System.Windows.Automation.AutomationProperties.GetName(offer) != expected)

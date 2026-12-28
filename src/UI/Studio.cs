@@ -194,7 +194,7 @@ internal partial class Studio : Window
         "F3F3F2 EDEDEB FFFFFF E2E2DF 151515 525252 696965 E0450D C73708 090E0D09 14FF5506 0D7752 B63730 CCCCC8",
         "101113 23242A 1B1C20 34353B F6F6F9 C2C4CA A0A3AD 8BB9FF 3263C8 13FFFFFF 224488FB 65DDBE FFA7AE 44546B",
         "0F1918 233732 172622 30433F F0FAF6 BCD0C7 99B2AA 67DAB5 007F62 13FFFFFF 2042D4AA 71E1B1 FFA7A5 425F56",
-        "F1F4F8 E9EDF3 FFFFFF DEE4EB 171A20 515764 626977 2553BD 274AA4 0D111110 123350FF 117044 BC3233 C4C9D1",
+        "F4F5F7 E9EBEF FFFFFF E0E3E8 191C22 474D58 626A77 295AB1 214B98 0D111110 103361AE 16714E BF3835 C2C8D1",
     };
 
     private static bool Motion = true;
@@ -1400,7 +1400,7 @@ internal partial class Studio : Window
             sourceTitle.Text = (
                 custom ? "自选背景"
                 : LocalAssets.HasOriginal ? "makima csm rainbow eyes"
-                : "门廊"
+                : "零层 · 迷廊"
             );
             optionsMessage.Text = (
                 custom
@@ -2249,7 +2249,12 @@ internal partial class Studio : Window
             "应用并更新",
             delegate
             {
-                Submit(false);
+                if (busy || pending)
+                    return;
+                if (manager == null)
+                    Choose();
+                else
+                    Submit(false);
             },
             "Primary",
             "apply",
@@ -2319,6 +2324,23 @@ internal partial class Studio : Window
         Counter();
     }
 
+    private void UpdatePrimaryAction()
+    {
+        var content = (StackPanel)apply.Content;
+        var label = content.Children.OfType<TextBlock>().First();
+        bool choose = manager == null;
+        string next = choose ? "选择游戏目录" : "应用并更新";
+        if (label.Text == next)
+            return;
+        label.Text = next;
+        var icon = (Grid)content.Children.OfType<Viewbox>().First().Child;
+        ((System.Windows.Shapes.Path)icon.Children[0]).Data = Geometry.Parse(shapes[choose ? "folder" : "apply"]);
+        Tip(apply, choose
+            ? "选择逃离后室的游戏文件夹或 Steam 游戏库"
+            : "更新勾选的模组，移出未勾选的已装模组");
+        AutomationProperties.SetName(apply, next);
+    }
+
     private void Counter()
     {
         int num = Selected().Length;
@@ -2343,15 +2365,15 @@ internal partial class Studio : Window
         {
             item.IsEnabled = !busy && !pending;
         }
-        System.Windows.Controls.Button button3 = apply;
-        bool isEnabled2 = (remove.IsEnabled = manager != null && !busy && !pending);
-        button3.IsEnabled = isEnabled2;
+        remove.IsEnabled = manager != null && !busy && !pending;
+        apply.IsEnabled = !busy && !pending;
+        UpdatePrimaryAction();
         undo.IsEnabled = !busy && manager != null && canRestore;
         DawnUI.UpdateCounts(this);
         if (busy || manager == null || pending)
         {
             if (!busy && !pending && manager == null)
-                Say("可先浏览模组或编辑按键，安装模组需要游戏目录和配套资源。");
+                Say("请选择《逃离后室》的安装文件夹或 Steam 游戏库。");
             return;
         }
         int num2 = mods.Count((Row x) => x.installed && !x.toggle.State);
@@ -2430,6 +2452,7 @@ internal partial class Studio : Window
             return;
         }
         Manager old = manager;
+        string[] chosen = old == null ? Selected() : new string[0];
         Busy(true, "正在核对游戏目录和模组…");
         try
         {
@@ -2438,6 +2461,16 @@ internal partial class Studio : Window
             Tip(location, manager.Root);
             busy = false;
             RefreshState();
+            // Keep choices made while browsing, and never remove detected mods on first connection.
+            if (!pending && chosen.Length != 0)
+            {
+                foreach (var row in mods.Where(r => chosen.Contains(r.spec.Key) && !r.installed))
+                {
+                    row.toggle.Set(true, false);
+                    UpdateMod(row);
+                }
+                Counter();
+            }
         }
         catch (Exception e)
         {
@@ -2445,15 +2478,17 @@ internal partial class Studio : Window
             busy = false;
             if (old == null)
             {
-                location.Text = "未定位到游戏，请选择安装目录";
-                RefreshState();
+                location.Text = "还没找到游戏，请选择游戏目录";
+                if (chosen.Length == 0)
+                    RefreshState();
             }
             else
             {
                 location.Text = old.Root;
             }
             Counter();
-            Say(ErrorText(e), "Bad");
+            if (inform || old != null)
+                Say(ErrorText(e), "Bad");
             if (inform)
             {
                 Alert("请检查游戏目录", ErrorText(e));

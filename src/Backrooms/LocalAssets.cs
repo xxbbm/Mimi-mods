@@ -76,47 +76,21 @@ internal static class LocalAssets
                 return bitmap;
             }
         }
-        return Corridor();
+        return Scene("LevelZero");
     }
 
-    // A perspective grid and pool of light. No bundled game or workshop image.
-    private static BitmapSource Corridor()
+    // Original offline artwork. The launcher never needs a network request for an image.
+    internal static BitmapSource Scene(string name)
     {
-        var scene = new DrawingVisual();
-        using (DrawingContext g = scene.RenderOpen())
+        using (var stream = typeof(LocalAssets).Assembly.GetManifestResourceStream(name))
         {
-            g.DrawRectangle(
-                new LinearGradientBrush(Color.FromRgb(19, 31, 41), Color.FromRgb(6, 14, 22), 90),
-                null,
-                new Rect(0, 0, 1600, 1000)
-            );
-            var light = new RadialGradientBrush(Color.FromArgb(230, 252, 192, 87), Colors.Transparent);
-            g.DrawEllipse(light, null, new Point(900, 454), 650, 580);
-            var line = new Pen(new SolidColorBrush(Color.FromArgb(80, 215, 200, 170)), 1.5);
-            for (int i = 0; i < 11; i++)
-            {
-                double scale = Math.Pow(1.36, i);
-                var opening = new Rect(900 - 39 * scale, 454 - 60 * scale, 78 * scale, 120 * scale);
-                g.DrawRectangle(null, line, opening);
-                g.DrawRectangle(
-                    new SolidColorBrush(Color.FromArgb(180, 255, 234, 178)),
-                    null,
-                    new Rect(900 - 10 * scale, opening.Top - scale, 20 * scale, 2 * scale)
-                );
-            }
-            foreach (int dx in new[] { -39, 39 })
-            foreach (int dy in new[] { -60, 60 })
-                g.DrawLine(line, new Point(900 + dx, 454 + dy), new Point(900 + dx * 24, 454 + dy * 24));
-            g.DrawRectangle(Brushes.LemonChiffon, null, new Rect(877, 399, 46, 114));
-            g.DrawRectangle(
-                new LinearGradientBrush(Colors.Transparent, Color.FromArgb(215, 8, 15, 24), 90),
-                null,
-                new Rect(0, 550, 1600, 450)
-            );
+            var picture = new BitmapImage();
+            picture.BeginInit();
+            picture.CacheOption = BitmapCacheOption.OnLoad;
+            picture.StreamSource = stream;
+            picture.EndInit();
+            picture.Freeze();
+            return picture;
         }
-        var result = new RenderTargetBitmap(1600, 1000, 96, 96, PixelFormats.Pbgra32);
-        result.Render(scene);
-        result.Freeze();
-        return result;
     }
 }

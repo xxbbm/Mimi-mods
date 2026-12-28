@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.ico binary
 *.png binary
+*.jpg binary
+*.mp3 binary
 # Preserve exact input bytes for the 4.11 resource hashes.
 resources/*.tsv -text whitespace=-blank-at-eol
 resources/*.lua -text whitespace=cr-at-eol,-blank-at-eof
@@ -10,3 +12,5 @@ resources/*.xaml text eol=lf
 *.ps1 text eol=crlf
 resources/overlays/*.lua -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 THIRD_PARTY/DawnUI.md -text whitespace=cr-at-eol,-blank-at-eol
+THIRD_PARTY/WebView2-LICENSE.txt -text whitespace=cr-at-eol,-blank-at-eol
+THIRD_PARTY/WebView2-NOTICE.txt -text whitespace=cr-at-eol,-blank-at-eol

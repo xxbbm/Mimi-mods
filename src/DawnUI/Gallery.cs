@@ -92,26 +92,8 @@ public static partial class DawnUI
         }
     }
 
-    internal static Border Ordinal(int value)
-    {
-        var number = Text(value.ToString("00"), 14, "Dim", false);
-        number.FontFamily = new FontFamily("Consolas");
-        number.Opacity = .76;
-        var index = new Border
-        {
-            Child = number,
-            VerticalAlignment = VerticalAlignment.Center,
-            Height = 18,
-            BorderThickness = new Thickness(0, 0, 1, 0),
-            IsHitTestVisible = false,
-        };
-        index.SetResourceReference(Border.BorderBrushProperty, "Line");
-        return index;
-    }
-
     sealed partial class Shell
     {
-        readonly Dictionary<Grid, Border> positions = new Dictionary<Grid, Border>();
         UniformGrid shelf;
         TextBlock countLabel;
         Grid footer;
@@ -176,6 +158,7 @@ public static partial class DawnUI
             t.Children.Add(line);
             countLabel = Text("", 13, "Muted", false);
             countLabel.Margin = new Thickness(0, 2, 0, 0);
+            countLabel.RenderTransform = new TranslateTransform();
             t.Children.Add(countLabel);
             top.Children.Add(t);
             var stack = (StackPanel)list.Content;
@@ -241,7 +224,7 @@ public static partial class DawnUI
             words.ColumnDefinitions[3].Width = new GridLength(0);
             words.Children[0].Visibility = Visibility.Collapsed;
             words.Children[1].Visibility = Visibility.Collapsed;
-            words.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            // Keep only the name in the grid. Shortcuts and details follow the pointer.
             var title = (TextBlock)words.Children[2];
             title.FontSize = 15.5;
             title.FontWeight = FontWeights.SemiBold;
@@ -249,9 +232,6 @@ public static partial class DawnUI
             Fg(title, "Txt");
             var caption = (TextBlock)words.Children[3];
             caption.Visibility = Visibility.Collapsed;
-            var index = Ordinal(shelf.Children.Count);
-            positions.Add(words, index);
-            words.Children.Add(index);
             var state = F<TextBlock>(mod, "status");
             state.Visibility = Visibility.Collapsed;
             var info = (Button)row.Children[2];
@@ -283,6 +263,7 @@ public static partial class DawnUI
                 shortcut = "F1  打开房间管理";
             }
             Hint(w, wrap, intro, shortcut, state);
+            AutomationProperties.SetHelpText(F<Button>(mod, "toggle"), intro + " " + shortcut);
             AutomationProperties.SetHelpText(label, intro + " " + shortcut);
             Action showDetails = delegate
             {
@@ -314,6 +295,7 @@ public static partial class DawnUI
             ToolTipService.SetIsEnabled(toggle, false);
             new Check(toggle, wrap, state);
             new Tilt(wrap, row, words, new Thickness(0));
+            HoverSurface(wrap, row);
         }
 
         void Fit()
@@ -349,12 +331,9 @@ public static partial class DawnUI
                 var title = (TextBlock)words.Children[2];
                 title.FontSize = list.ActualWidth > 961 ? 16 : 14.5;
                 bool narrow = list.ActualWidth < 941;
-                words.ColumnDefinitions[0].Width = new GridLength(narrow ? 36 : 49);
-                var index = positions[words];
-                index.Margin = new Thickness(0, 0, narrow ? 10 : 17, 0);
-                ((TextBlock)index.Child).FontSize = narrow ? 12 : 14;
                 title.Margin = new Thickness(0);
-                label.Padding = new Thickness(narrow ? 15 : 21, 0, 65, 0);
+                Grid.SetRowSpan(title, 2);
+                label.Padding = new Thickness(narrow ? 17 : 23, 0, 65, 0);
             }
         }
 

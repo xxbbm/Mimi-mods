@@ -112,6 +112,7 @@ public static partial class DawnUI
         double lastAt,
             until;
         Point last;
+        double speed;
 
         public FloatHint(Window w)
         {
@@ -130,12 +131,12 @@ public static partial class DawnUI
             intro = Text("", 13.5, "Bg", false);
             intro.TextWrapping = TextWrapping.Wrap;
             intro.LineHeight = 21;
-            intro.MaxWidth = 334;
+            intro.MaxWidth = 314;
             detail = Text("", 12.5, "Bg", true);
             detail.TextWrapping = TextWrapping.Wrap;
             detail.Margin = new Thickness(0, 8, 0, 0);
             detail.Opacity = .91;
-            detail.MaxWidth = 334;
+            detail.MaxWidth = 314;
             status = Text("", 11.5, "Bg", false);
             status.Margin = new Thickness(0, 7, 0, 0);
             status.Opacity = .7;
@@ -161,7 +162,7 @@ public static partial class DawnUI
             arrow.RenderTransform = pointer;
             layer.Children.Add(bubble);
             layer.Children.Add(arrow);
-            dwell = new DispatcherTimer(DispatcherPriority.Input) { Interval = Ms(100) };
+            dwell = new DispatcherTimer(DispatcherPriority.Input) { Interval = Ms(90) };
             dwell.Tick += delegate
             {
                 dwell.Stop();
@@ -212,6 +213,7 @@ public static partial class DawnUI
             dwell.Stop();
             current = i;
             last = p;
+            speed = 0;
             lastAt = clock.Elapsed.TotalMilliseconds;
             if (shown != null || lastAt < until)
                 Show(i);
@@ -225,7 +227,9 @@ public static partial class DawnUI
                 return;
             double now = clock.Elapsed.TotalMilliseconds;
             var dt = Math.Max(4.17, now - lastAt);
-            if ((p - last).Length * 1000 / dt > 55)
+            // DawnUI Intent Tooltip: ignore a fast sweep, reveal after 90 ms of intent.
+            speed = speed * .55 + (p - last).Length * 1000 / dt * .45;
+            if (speed > 55)
             {
                 dwell.Stop();
                 dwell.Start();
@@ -291,7 +295,7 @@ public static partial class DawnUI
             intro.TextTrimming = TextTrimming.CharacterEllipsis;
             detail.MaxHeight = limited * .44;
             detail.TextTrimming = TextTrimming.CharacterEllipsis;
-            bubble.Measure(new Size(Math.Min(380, root.ActualWidth - 32), double.PositiveInfinity));
+            bubble.Measure(new Size(Math.Min(348, root.ActualWidth - 32), double.PositiveInfinity));
             double w = bubble.DesiredSize.Width,
                 h = bubble.DesiredSize.Height;
             var p = i.Anchor.TranslatePoint(new Point(i.Anchor.ActualWidth * .5, 0), root);

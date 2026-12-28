@@ -123,84 +123,6 @@ public static partial class DawnUI
             c.Children.Add(e);
         }
 
-        static void Dot(Canvas c, double x, double y, double size, Brush b)
-        {
-            Position(
-                c,
-                new Ellipse
-                {
-                    Width = size,
-                    Height = size,
-                    Fill = b,
-                },
-                x,
-                y
-            );
-        }
-
-        static void Form(Canvas c, string d, double x, double y, Brush b)
-        {
-            Position(c, new Path { Data = Geometry.Parse(d), Fill = b }, x, y);
-        }
-
-        static Border Cap(Canvas c, double x, double y, int z, Brush b)
-        {
-            var f = new Border
-            {
-                Width = z,
-                Height = z - 2,
-                Background = b,
-                CornerRadius = new CornerRadius(7),
-            };
-            Position(c, f, x, y);
-            return f;
-        }
-
-        static void Keycap(Canvas c, double x, double y, bool red)
-        {
-            Cap(c, x, y + 6, 38, Ink("3E000000"));
-            Cap(c, x, y + 4, 38, Grad(red ? "C74932" : "B1B1B3", red ? "8D2114" : "76767C"));
-            Cap(c, x, y + 2, 38, Grad(red ? "FA6541" : "E2E1DF", red ? "D33821" : "A8A7A5"));
-            var f = Cap(c, x + 1.5, y, 35, Grad(red ? "FF8B65" : "FFFFFF", red ? "F54628" : "E1DFDE"));
-            f.BorderBrush = Ink("74FFFFFF");
-            f.BorderThickness = new Thickness(1);
-            var k = Text(red ? "E" : "⇧", red ? 19 : 22, "Txt", true);
-            k.Foreground = red ? Brushes.White : Ink("454549");
-            k.HorizontalAlignment = HorizontalAlignment.Center;
-            k.Margin = new Thickness(0, -2, 0, 0);
-            f.Child = k;
-        }
-
-        internal static Canvas Device(bool pad)
-        {
-            var c = new Canvas { Width = 110, Height = 68 };
-            if (!pad)
-            {
-                Keycap(c, 16, 17, false);
-                Keycap(c, 55, 6, true);
-                return c;
-            }
-            string shape =
-                "M14,46 Q17,28 24,17 C30,9 38,10 45,13 Q55,15 65,13 C73,10 80,9 86,17 Q93,27 96,46 C99,66 88,66 78,56 L69,47 Q55,45 41,47 L32,56 C21,67 11,64 14,46Z";
-            Form(c, shape, 0, 4, Ink("50000000"));
-            Form(c, shape, 0, 2, Grad("B9B9C1", "66676D"));
-            Form(c, shape, 0, -1, Grad("FFFFFF", "AEADB2"));
-            Form(c, shape, 0, -3, Grad("FFFFFF", "CDCCD1"));
-            Form(c, "M32,17 H37 V23 H43 V28 H37 V34 H32 V28 H26 V23 H32Z", 0, 0, Grad("414148", "131316"));
-            Dot(c, 71, 15, 6, Ink("29282C"));
-            Dot(c, 71, 29, 6, Ink("29282C"));
-            Dot(c, 64, 22, 6, Ink("29282C"));
-            Dot(c, 78, 22, 6, Ink("FE562E"));
-            foreach (int x in new[] { 39, 56 })
-            {
-                Dot(c, x, 31, 14, Ink("77787D"));
-                Dot(c, x + 1, 31, 12, Grad("58585E", "141316"));
-                Dot(c, x + 2, 31.5, 10, Grad("29282D", "424148"));
-            }
-            Form(c, "M51,17H59L57,20H53Z", 0, 0, Ink("F45437"));
-            return c;
-        }
-
         void Shortcuts()
         {
             var source = bar
@@ -247,10 +169,13 @@ public static partial class DawnUI
                 proxy.Content = inner;
                 inner.RowDefinitions.Add(Row(0));
                 inner.RowDefinitions.Add(Row(42));
-                var arrow = Glyph("M3,15 L15,3 M4,3 H15 V14", "Dim", 11, 11, false);
-                arrow.HorizontalAlignment = HorizontalAlignment.Right;
-                arrow.Margin = new Thickness(0, 0, 18, 12);
-                Add(inner, arrow, 0, 1);
+                var open = Text("打开", 12, "Muted", false);
+                open.HorizontalAlignment = HorizontalAlignment.Right;
+                open.Margin = new Thickness(0, 0, 18, 12);
+                open.Opacity = 0;
+                Add(inner, open, 0, 1);
+                proxy.MouseEnter += delegate { Fade(open, 1, 190); };
+                proxy.MouseLeave += delegate { Fade(open, 0, 145); };
                 var label = Text(name, 15, "Txt", true);
                 label.Margin = new Thickness(18, 0, 0, 12);
                 Add(inner, label, 0, 1);
@@ -274,32 +199,12 @@ public static partial class DawnUI
                 }
                 var art = new Viewbox
                 {
-                    Child = Device(i == 0),
-                    Margin = new Thickness(10, 6, 10, 3),
+                    Child = Device(i == 0, proxy),
+                    Margin = new Thickness(14, 10, 14, 2),
                     Stretch = Stretch.Uniform,
-                    RenderTransformOrigin = new Point(.5, .5),
-                    MaxHeight = 103,
+                    MaxHeight = 98,
                 };
-                var rot = new RotateTransform(i == 0 ? -11 : 10);
-                var scale = new ScaleTransform();
-                var tx = new TransformGroup();
-                tx.Children.Add(rot);
-                tx.Children.Add(scale);
-                art.RenderTransform = tx;
                 Add(inner, art, 0, 0);
-                double tilt = rot.Angle;
-                proxy.MouseEnter += delegate
-                {
-                    To(rot, RotateTransform.AngleProperty, tilt * -.38, 450, -tilt * .21);
-                    To(scale, ScaleTransform.ScaleXProperty, 1.105, 365, .04);
-                    To(scale, ScaleTransform.ScaleYProperty, 1.105, 365, .04);
-                };
-                proxy.MouseLeave += delegate
-                {
-                    To(rot, RotateTransform.AngleProperty, tilt, 375, tilt * .09);
-                    To(scale, ScaleTransform.ScaleXProperty, 1, 290, 0);
-                    To(scale, ScaleTransform.ScaleYProperty, 1, 290, 0);
-                };
                 Rise(proxy, 130 + i * 42);
             }
             return tools;

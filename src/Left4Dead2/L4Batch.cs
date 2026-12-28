@@ -139,7 +139,8 @@ internal partial class Studio
             }
         }
 
-        internal static string Run(string root, int[] modes, bool patch, BackgroundWorker worker)
+        internal static string Run(string root, int[] modes, bool patch, BackgroundWorker worker,
+            HashSet<string> selection = null, HashSet<string> removals = null)
         {
             L4Pack.Validate(root, true);
             using (var gate = new Mutex(false, @"Local\MMSJDY_L4D2_ChooseMod"))
@@ -157,7 +158,7 @@ internal partial class Studio
                     }
                     if (!held)
                         throw new IOException("另一个安装窗口正在处理模组。");
-                    return Install(root, modes, patch, worker);
+                    return Install(root, modes, patch, worker, selection, removals);
                 }
                 finally
                 {
@@ -185,10 +186,12 @@ internal partial class Studio
                 L4Mods.Change(root, op.Substring(1), op[0] == '+');
         }
 
-        static string Install(string root, int[] modes, bool patch, BackgroundWorker worker)
+        static string Install(string root, int[] modes, bool patch, BackgroundWorker worker,
+            HashSet<string> selection, HashSet<string> removals)
         {
-            var remove = new HashSet<string>();
-            var wanted = Targets(modes, remove);
+            var remove = removals == null ? new HashSet<string>() : new HashSet<string>(removals);
+            var wanted = selection == null ? Targets(modes, remove) : new HashSet<string>(selection);
+            bool explicitPlan = selection != null;
             var enable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var skipped = new List<string>();
             var undo = new List<string>();
@@ -215,6 +218,7 @@ internal partial class Studio
                     continue;
                 if (!wanted.Contains(id) && !remove.Contains(id))
                     continue;
+                if (explicitPlan) throw new IOException(L4Mods.Info(id)[4] + "：" + q[1]);
                 if (id == L4Mods.Hq || L4Mods.Covers(id) && modes[13] == 1)
                     holdGuns = true;
                 skipped.Add(L4Mods.Info(id)[4] + "（外部或已修改）");
@@ -235,6 +239,8 @@ internal partial class Studio
             }
             if (oldStar.problem != "" || oldStar.version != 0 && !oldStar.owned)
             {
+                if (explicitPlan && (st != 0 || remove.Contains("star") || wanted.Contains(L4Mods.Car) || wanted.Contains(L4Mods.Hq)))
+                    throw new IOException("M16 文件由其他程序管理或已被修改，未执行操作。");
                 if (wanted.Contains(L4Mods.Hq))
                     holdGuns = true;
                 if (st != 0 || wanted.Contains(L4Mods.Car) || wanted.Contains(L4Mods.Hq))
@@ -249,6 +255,8 @@ internal partial class Studio
                 st = 0;
                 skipped.Add("枪械整包与同槽枪皮（保留现状）");
             }
+            if (explicitPlan && (menu != 0 || remove.Contains("menu")) && oldMenu[0] == "-1")
+                throw new IOException(oldMenu[2]);
             if (menu != 0 && oldMenu[0] == "-1")
             {
                 menu = 0;
@@ -267,7 +275,7 @@ internal partial class Studio
                     L4Pack.Install(root, L4Pack.Differences(root));
                     undo.Add("patch");
                 }
-                if ((wanted.Contains(L4Mods.Car) || wanted.Contains(L4Mods.Hq)) && oldStar.owned)
+                if ((remove.Contains("star") || wanted.Contains(L4Mods.Car) || wanted.Contains(L4Mods.Hq)) && oldStar.owned)
                 {
                     L4Star.Change(root, 0);
                     undo.Add("star" + oldStar.version);
@@ -317,6 +325,12 @@ internal partial class Studio
                     else
                         kept++;
                     L4Order.Enable(enable, id);
+                }
+                if (explicitPlan && remove.Contains("menu") && oldMenu[0] != "0")
+                {
+                    L4Menu.Change(root, 0);
+                    undo.Add("menu" + oldMenu[0]);
+                    removed++;
                 }
                 if (menu != 0)
                 {

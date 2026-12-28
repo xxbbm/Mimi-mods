@@ -17,13 +17,15 @@ try {
     $manifest = $list + [char]10 + "app Mimi-mods.exe $($app.Length) $appHash" + [char]10
     [IO.File]::WriteAllText((Join-Path $app.Directory.FullName 'release.txt'),$manifest,[Text.Encoding]::ASCII)
     $common = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/utf8output',
-        '/r:System.Core.dll','/resource:bin\release.txt,Mimi.Parts','installer\Downloader.cs')
+        '/r:System.Core.dll','/resource:bin\release.txt,Mimi.Parts','installer\Downloader.cs','installer\InstallLocation.cs')
     $ui = @("/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll",
         "/r:$fx\WPF\PresentationFramework.dll",'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',
         '/r:System.Drawing.dll','/win32icon:resources\MMSJDY.ico',
         '/resource:resources\MMSJDY.ico,Logo.ico','/resource:LICENSE,License',
-        '/resource:site\assets\pad.png,Controller','/resource:site\assets\caps.png,Keycaps',
+        '/resource:resources\backrooms-strip.jpg,LevelZero',
         '/resource:site\assets\backrooms.png,Backrooms','/resource:site\assets\left4dead2.png,Left4Dead',
+        '/resource:THIRD_PARTY\UiverseGalaxy.txt,GalaxyNotice',
+        '/resource:THIRD_PARTY\ViGEmBus.txt,BusNotice',
         '/resource:THIRD_PARTY\DawnUI.md,DawnNotice','/resource:installer\Window.xaml,Window',
         '/win32manifest:installer\setup.manifest',
         'installer\Setup.cs')

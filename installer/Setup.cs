@@ -26,12 +26,9 @@ using Shape = System.Windows.Shapes.Path;
 internal sealed class Setup
 {
     internal readonly Window window;
-    static readonly string DefaultFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Programs",
-        "Mimi-mods"
-    );
-    string folder = DefaultFolder;
+    string folder = InstallLocation.Suggest(false, null);
+    bool automatic = true;
+    bool confirmedSystem;
     string lastFolderFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Mimi-mods",
@@ -112,16 +109,18 @@ internal sealed class Setup
             window.Icon = icon.Frames.OrderByDescending(f => f.PixelWidth).First();
         }
         Find<Image>("Logo").Source = window.Icon;
-        Find<Image>("Controller").Source = Picture("Controller");
-        Find<Image>("Keys").Source = Picture("Keycaps");
+        Find<Border>("Backdrop").Background = new ImageBrush(Picture("LevelZero"))
+        {
+            Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center,
+        };
         Find<Border>("BaseIcon").Background = new ImageBrush(Picture("Backrooms"));
         Find<Border>("OptionalIcon").Background = new ImageBrush(Picture("Left4Dead"));
-        DrawWaves(Find<Canvas>("Waves"));
         Find<Grid>("Bar").MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e)
         {
             if (e.LeftButton == MouseButtonState.Pressed)
                 window.DragMove();
         };
+        Button("Theme").Click += delegate { Theme(); };
         Button("Exit").Click += delegate
         {
             window.Close();
@@ -160,40 +159,68 @@ internal sealed class Setup
         UpdatePath();
     }
 
-    // Original Mimi-mods WPF homepage wave, adapted to the narrower setup window.
-    static void DrawWaves(Canvas canvas)
+    bool night, changing;
+    void ApplyTheme(bool on)
     {
-        for (int i = 0; i < 22; i++)
+        string[] names = {
+            "Ink","Muted","Fill","Line","Pill","Primary","Secondary",
+            "Pos","Over","Link","TrackColor","SoftHover","Paper","PrimaryText"
+        };
+        string[] values = on ? new string[] {
+            "#F0F1F6","#BAC2D0","#16181C","#353A43","#30343C","#F1F3F8","#535C6B",
+            "#84E6BE","#2C323C","#A7C5FF","#484F5A","#25FFFFFF","#23262D","#191D25"
+        } : new string[] {
+            "#17191F","#525D70","#F4F5F6","#DFE3EB","#EBEDF2","#191B20","#C7CAD2",
+            "#167052","#F9FAFD","#245CCB","#C7CCD5","#11000000","#FFFFFF","#FFFFFF"
+        };
+        for (int i=0;i<values.Length;i++) window.Resources[names[i]]=Brush(values[i]);
+        Find<Shape>("Moon").Data=Geometry.Parse(on ?
+            "M12,6 A6,6 0 1 1 11.99,6 M11,0 H13 V4 H11 Z M11,20 H13 V24 H11 Z M0,11 H4 V13 H0 Z M20,11 H24 V13 H20 Z M3,4 L4,3 L7,6 L6,7 Z M17,6 L20,3 L21,4 L18,7 Z M17,18 L18,17 L21,20 L20,21 Z M3,20 L6,17 L7,18 L4,21 Z" :
+            "M 12 2 A 9 9 0 1 0 21 13 A 8 8 0 0 1 12 2 M 18 1 L 19 4 L 22 5 L 19 6 L 18 9 L 17 6 L 14 5 L 17 4 Z");
+        Find<Border>("Switch").Background=Brush(Extra.IsChecked==true ? (on?"#588CF0":"#17191F") : (on?"#484F5A":"#C7CCD5"));
+        if (done) Label("Number").SetResourceReference(TextBlock.ForegroundProperty,"Pos");
+    }
+
+    void Theme()
+    {
+        if (changing) return;
+        night=!night;
+        if (!SystemParameters.ClientAreaAnimation) { ApplyTheme(night); return; }
+        var page=Find<Grid>("Surface");
+        var layer=Find<Image>("TransitionLayer");
+        try
         {
-            double f = i / 21.0;
-            var path = new StreamGeometry();
-            using (var g = path.Open())
-            {
-                g.BeginFigure(new Point(35, 148 + 20 * f), false, false);
-                g.BezierTo(
-                    new Point(175, 139 - 24 * f),
-                    new Point(213, 115 - 19 * f),
-                    new Point(305, 103 + 14 * f),
-                    true,
-                    false
-                );
-                g.BezierTo(
-                    new Point(404, 98 + 48 * f),
-                    new Point(451, 71 - 65 * f),
-                    new Point(505, 26 + 42 * f),
-                    true,
-                    false
-                );
-            }
-            path.Freeze();
-            canvas.Children.Add(
-                new Shape
-                {
-                    Data = path,
-                    Stroke = Brush("#72FF713B"),
-                    StrokeThickness = .65,
-                }
-            );
+            changing=true;
+            ApplyTheme(true);
+            window.UpdateLayout();
+            var frame=new RenderTargetBitmap(1112,1232,192,192,PixelFormats.Pbgra32);
+            frame.Render(page);
+            frame.Freeze();
+            ApplyTheme(false);
+            var center=Button("Theme").TranslatePoint(new Point(17,17),page);
+            var clip=new EllipseGeometry(center,1,1);
+            layer.Source=frame;
+            layer.Clip=clip;
+            layer.Visibility=Visibility.Visible;
+            var wave=new DoubleAnimation(night?0:850,night?850:0,TimeSpan.FromMilliseconds(520));
+            wave.EasingFunction=new CubicEase { EasingMode=night?EasingMode.EaseOut:EasingMode.EaseIn };
+            var across=wave.Clone();
+            wave.Completed+=delegate {
+                ApplyTheme(night);
+                layer.Visibility=Visibility.Collapsed;
+                layer.Source=null;
+                layer.Clip=null;
+                changing=false;
+            };
+            clip.BeginAnimation(EllipseGeometry.RadiusXProperty,across);
+            clip.BeginAnimation(EllipseGeometry.RadiusYProperty,wave);
+        }
+        catch
+        {
+            changing=false;
+            layer.Visibility=Visibility.Collapsed;
+            layer.Source=null;
+            ApplyTheme(night);
         }
     }
 
@@ -208,13 +235,12 @@ internal sealed class Setup
                 return;
             string path = Path.GetFullPath(lines[0]);
             var drive = new DriveInfo(Path.GetPathRoot(path));
-            if (drive.DriveType != DriveType.Fixed && drive.DriveType != DriveType.Removable)
+            if (!InstallLocation.Started(path))
                 return;
-            if (
-                !File.Exists(Path.Combine(path, "Mimi-4.11-backrooms.pack"))
-                && !File.Exists(Path.Combine(path, "Mimi-4.11-backrooms.pack.downloading"))
-            )
+            // Never follow an outdated USB drive letter on another PC.
+            if (drive.DriveType != DriveType.Fixed)
                 return;
+            automatic = false;
             folder = path;
             Extra.IsChecked = lines[1] == "1";
             Find<CheckBox>("Shortcut").IsChecked = lines[2] == "1";
@@ -247,9 +273,7 @@ internal sealed class Setup
     void UpdatePath()
     {
         var label = Label("Folder");
-        label.Text = String.Equals(folder, DefaultFolder, StringComparison.OrdinalIgnoreCase)
-            ? "默认安装到 " + Path.GetPathRoot(folder).Substring(0, 1) + " 盘"
-            : folder;
+        label.Text = folder;
         label.ToolTip = folder;
         UpdateOption(false);
     }
@@ -265,8 +289,14 @@ internal sealed class Setup
     void UpdateOption(bool animate)
     {
         bool on = Extra.IsChecked == true;
-        Label("ExtraSize").Text = on ? "已选择  ·  额外下载 2.77 GB" : "额外下载 2.77 GB，也可以以后再装";
-        Label("Subtitle").Text = on ? "两个游戏都已选好。" : "后室已选好，可以直接开始安装。";
+        if (animate && automatic && !InstallLocation.Started(folder))
+        {
+            folder = InstallLocation.Suggest(on, null);
+            Label("Folder").Text = folder;
+            Label("Folder").ToolTip = folder;
+        }
+        Label("ExtraSize").Text = on ? "已选择，额外下载 2.77 GB" : "额外下载 2.77 GB，也可以以后再装";
+        Label("Subtitle").Text = on ? "将安装两个游戏的模组。" : "后室已选好，可以直接开始安装。";
         bool baseInstalled = File.Exists(Path.Combine(folder, "Mimi-4.11-backrooms.pack"));
         bool appInstalled = File.Exists(Path.Combine(folder, "Mimi-mods.exe"));
         bool extraInstalled = File.Exists(Path.Combine(folder, "Mimi-4.11-l4d2.pack"));
@@ -289,7 +319,9 @@ internal sealed class Setup
             Label("Subtitle").Text = "已找到上次的进度，可以接着下载。";
         else if (baseInstalled)
             Label("Subtitle").Text = "已找到后室资源，检查通过后会直接使用。";
-        Find<Border>("Switch").Background = Brush(on ? "#17191F" : "#C7CCD5");
+        if (automatic && !resume && !baseInstalled && InstallLocation.OnSystemDrive(folder))
+            Label("Subtitle").Text = "其他盘空间不足或不可用，可以更改位置。";
+        Find<Border>("Switch").Background = Brush(on ? (night ? "#588CF0" : "#17191F") : (night ? "#484F5A" : "#C7CCD5"));
         var knob = Find<Border>("Knob");
         double from = Canvas.GetLeft(knob),
             right = from + knob.Width,
@@ -321,14 +353,45 @@ internal sealed class Setup
     {
         using (var dialog = new Forms.FolderBrowserDialog())
         {
-            dialog.Description = "选择安装文件夹。以后补装求生之路 2 时选同一位置即可。";
+            dialog.Description = "选择要安装到的磁盘或文件夹。安装器会自动新建 Mimi-mods 文件夹。";
             dialog.SelectedPath = Directory.Exists(folder) ? folder : Path.GetDirectoryName(folder);
             dialog.ShowNewFolderButton = true;
             if (dialog.ShowDialog() != Forms.DialogResult.OK)
                 return;
-            folder = dialog.SelectedPath;
+            folder = InstallLocation.Inside(dialog.SelectedPath);
+            automatic = false;
+            confirmedSystem = InstallLocation.OnSystemDrive(folder);
             UpdatePath();
         }
+    }
+
+    bool PrepareLocation()
+    {
+        if (automatic && !InstallLocation.OnSystemDrive(folder) && !InstallLocation.Prepare(folder))
+        {
+            string other = InstallLocation.Suggest(Extra.IsChecked == true, folder);
+            if (!InstallLocation.OnSystemDrive(other) && !InstallLocation.Prepare(other))
+            {
+                MessageBox.Show(window, "无法写入这个位置，请点「更改位置」选择其他文件夹。", "请选择安装位置");
+                return false;
+            }
+            folder = other;
+            UpdatePath();
+        }
+        if (InstallLocation.OnSystemDrive(folder) && !confirmedSystem)
+        {
+            if (MessageBox.Show(
+                window,
+                "将安装到 " + folder + "。\n\n如果想换盘，请点「否」，再点「更改位置」。要继续吗？",
+                "确认使用系统盘",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+                return false;
+            confirmedSystem = true;
+        }
+        automatic = false;
+        return true;
     }
 
     void ShowTerms()
@@ -345,10 +408,14 @@ internal sealed class Setup
         dialog.Content = new TextBox
         {
             Text =
-                "Mimi-mods  ·  米米世界大玉\r\n本版仅供非商业使用，请保留作者署名。\r\n界面组件参考 DawnUI  ·  清晨方白晓\r\nhttps://github.com/csuyincs-creator/dawnui\r\n\r\n"
+                "Mimi-mods  ·  米米世界大玉\r\n本版仅供非商业使用，请保留作者署名。\r\n界面与交互设计  ·  米米世界大玉\r\n部分组件源自 DawnUI  ·  清晨方白晓\r\nhttps://github.com/csuyincs-creator/dawnui\r\n\r\n"
                 + Read("License")
                 + "\r\n\r\nDawnUI\r\n"
-                + Read("DawnNotice"),
+                + Read("DawnNotice")
+                + "\r\n\r\n"
+                + Read("GalaxyNotice")
+                + "\r\n\r\nViGEmBus 1.22.0  ·  Nefarius Software Solutions e.U.\r\n"
+                + Read("BusNotice"),
             IsReadOnly = true,
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -427,9 +494,18 @@ internal sealed class Setup
         Label("Total").Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         Button("Go").IsEnabled = true;
         Button("Go").IsDefault = !running;
+        var strip = Find<Border>("Flow");
+        var offset = (TranslateTransform)strip.RenderTransform;
+        bool showFlow = running && SystemParameters.ClientAreaAnimation;
+        strip.Visibility = showFlow ? Visibility.Visible : Visibility.Collapsed;
+        offset.BeginAnimation(TranslateTransform.XProperty, showFlow
+            ? new DoubleAnimation(0, 24, TimeSpan.FromSeconds(.82)) { RepeatBehavior = RepeatBehavior.Forever }
+            : null);
         Label("Title").Text = running ? "正在安装" : "继续安装";
-        Label("Subtitle").Text = running ? "请稍等，下载和检查会自动完成。" : "选择上次的安装位置就能接着下载。";
+        Label("Subtitle").ToolTip = folder;
+        Label("Subtitle").Text = running ? "安装到 " + folder : "选择上次的安装位置就能接着下载。";
         Label("Action").Text = running ? "暂停安装" : "继续安装";
+        Label("Subtitle").MaxWidth = 388;
     }
 
     void CreateShortcut(string desktop)
@@ -488,13 +564,17 @@ internal sealed class Setup
         Label("Title").Text = "安装完成";
         Label("Subtitle").Text = "打开启动器，选择想用的模组。";
         Label("Action").Text = "打开 Mimi-mods";
+        Find<Shape>("Glyph").Data = Geometry.Parse("M4,1 L16,9 L4,17 Z");
+        Find<Shape>("Glyph").SetResourceReference(Shape.FillProperty, "PrimaryText");
         Label("Number").Text = "✓";
-        Label("Number").Foreground = Brush("#138053");
+        Label("Number").SetResourceReference(TextBlock.ForegroundProperty, "Pos");
         Label("Status").Text = Extra.IsChecked == true ? "后室和求生之路 2 已准备好" : "后室模组已准备好";
         Label("Details").Text =
             shortcutSaved ? "以后可以从桌面打开 Mimi-mods。"
             : Find<CheckBox>("Shortcut").IsChecked == true ? "桌面快捷方式未创建，可以从安装文件夹打开。"
             : "从安装文件夹打开 Mimi-mods.exe 即可。";
+        ((TranslateTransform)Find<Border>("Flow").RenderTransform).BeginAnimation(
+            TranslateTransform.XProperty, null);
         Find<Border>("Track").Visibility = Visibility.Collapsed;
         Button("Browse").Visibility = Visibility.Visible;
     }
@@ -537,6 +617,8 @@ internal sealed class Setup
             Cancel();
             return;
         }
+        if (!PrepareLocation())
+            return;
         RememberLocation();
         State(true);
         bool includeL4 = Extra.IsChecked == true;

@@ -209,6 +209,55 @@ public static partial class DawnUI
         Button pendingBulk;
         TextBlock after;
 
+        // Keep the original hit area steady as the colour and text rise.
+        // Both pointer and keyboard focus use the same interaction.
+        static void HoverSurface(Border target, Grid content)
+        {
+            var edge = new Border
+            {
+                IsHitTestVisible = false,
+                CornerRadius = target.CornerRadius,
+                BorderThickness = new Thickness(1),
+                Opacity = 0,
+            };
+            Grid.SetColumnSpan(edge, content.ColumnDefinitions.Count);
+            edge.SetResourceReference(Border.BorderBrushProperty, "Accent");
+            Panel.SetZIndex(edge, 11);
+            content.Children.Add(edge);
+            var face = new TranslateTransform();
+            var words = (Grid)((Button)content.Children[1]).Content;
+            var title = (TextBlock)words.Children[2];
+            title.RenderTransform = face;
+            bool inside = false;
+            Action update = delegate
+            {
+                bool byKey = target.IsKeyboardFocusWithin && InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+                bool active = target.IsEnabled && target.IsVisible && (inside || byKey);
+                Fade(edge, active ? .45 : 0, active ? 130 : 200);
+                if (Motion())
+                {
+                    To(face, TranslateTransform.XProperty, active ? 3.5 : 0, 220, active ? .3 : 0);
+                    To(face, TranslateTransform.YProperty, active ? -.9 : 0, 190, 0);
+                }
+                else
+                {
+                    face.BeginAnimation(TranslateTransform.XProperty, null);
+                    face.BeginAnimation(TranslateTransform.YProperty, null);
+                    face.X = face.Y = 0;
+                }
+            };
+            target.MouseEnter += delegate { inside = true; update(); };
+            target.MouseLeave += delegate { inside = false; update(); };
+            target.IsVisibleChanged += delegate
+            {
+                if (!target.IsVisible)
+                    inside = false;
+                update();
+            };
+            target.IsEnabledChanged += delegate { update(); };
+            target.IsKeyboardFocusWithinChanged += delegate { update(); };
+        }
+
         void ForecastPanel(StackPanel heading)
         {
             after = Text("", 13, "Accent", true);
@@ -292,7 +341,7 @@ public static partial class DawnUI
                 edge.SetResourceReference(Border.BorderBrushProperty, target ? "Good" : "Bad");
                 Fade(edge, on == target ? 0 : .72, 200);
             }
-            after.Text = "→  将选 " + total + " 项";
+            after.Text = "将选 " + total + " 项";
             Rise(after, 0);
         }
     }

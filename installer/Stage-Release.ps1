@@ -22,11 +22,13 @@ try {
     foreach($file in 'index.html','style.css','site.js','vercel.json'){
         Copy-Item -LiteralPath (Join-Path 'site' $file) -Destination $web -Force
     }
-    foreach($file in 'MMSJDY','pad','caps','launcher','nav1','nav2','nav3','installer','both','success'){
+    & .\ui\Build-Interface.ps1 -Target browser
+    Copy-Item -LiteralPath '.cache\browser.html' -Destination (Join-Path $web 'play.html') -Force
+    foreach($file in 'MMSJDY','launcher','nav1','nav2','nav3','macro','mapping','caps','pad','installer','both','success'){
         Copy-Item -LiteralPath "site\assets\$file.png" -Destination (Join-Path $web 'assets') -Force
     }
-    Copy-Item -LiteralPath $setup.FullName,$hashes -Destination $web -Force
-    $notices=foreach($file in 'LICENSE','LICENSES\Core-MIT.txt','THIRD_PARTY\DawnUI.md','THIRD_PARTY\ViGEm.NET.txt'){
+    Copy-Item -LiteralPath $setup.FullName,$app.FullName,$hashes -Destination $web -Force
+    $notices=foreach($file in 'LICENSE','LICENSES\Core-MIT.txt','THIRD_PARTY\DawnUI.md','THIRD_PARTY\UiverseGalaxy.txt','THIRD_PARTY\ViGEm.NET.txt','THIRD_PARTY\WebView2-LICENSE.txt','THIRD_PARTY\WebView2-NOTICE.txt','THIRD_PARTY\ViGEmBus.txt'){
         [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
     }
     [IO.File]::WriteAllText((Join-Path $web 'notices.txt'),($notices -join ([Environment]::NewLine * 2)),[Text.UTF8Encoding]::new($false))

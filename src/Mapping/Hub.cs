@@ -68,6 +68,7 @@ namespace PadMapping
         void Attach(object sender, RoutedEventArgs e)
         {
             owner.Loaded -= Attach;
+            if (padButton.Parent == null) return; // The embedded desktop UI supplies its own controls.
             bar = (StackPanel)padButton.Parent;
             summary = (Grid)bar.Parent;
             gauge = summary.Children.OfType<StackPanel>().FirstOrDefault(g => g != bar && g.Children.Count == 12);

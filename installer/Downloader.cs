@@ -13,7 +13,13 @@ using System.Threading;
 internal sealed class Downloader
 {
     internal const string Release = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/";
-    static readonly string[] Prefixes = { "", "https://gh-proxy.com/", "https://gh-proxy.org/" };
+    // Fixed HTTPS endpoints only. Each route uses the same locally pinned length and hash.
+    internal static readonly string[] Prefixes = {
+        "", "https://gh-proxy.com/", "https://ghproxy.net/",
+        "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/"
+    };
+    const string SiteApp = "https://mimi-mods.vercel.app/Mimi-mods.exe";
+    internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
     const string BaseName = "Mimi-4.11-backrooms.pack";
     const string OptionalName = "Mimi-4.11-l4d2.pack";
     const string AppName = "Mimi-mods.exe";
@@ -208,7 +214,7 @@ internal sealed class Downloader
                     if (!Matches(output, start, part))
                         saved = 0;
                 }
-                if (saved != part.Length)
+                if (saved != part.Length && !CopyLocal(part, output, start, title))
                     Fetch(part, output, start, saved, title);
                 start += part.Length;
                 finished += part.Length;
@@ -239,23 +245,65 @@ internal sealed class Downloader
         }
     }
 
+    // A friend can copy the original release files to this folder for an offline installation.
+    // The optional directory is never enumerated. Only names in the embedded manifest are read.
+    bool CopyLocal(Part part, FileStream output, long start, string title)
+    {
+        string file = Path.Combine(Offline, part.Name);
+        if (!File.Exists(file)) return false;
+        FileStream local;
+        try
+        {
+            RejectLinks(file);
+            local = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        using (local)
+        {
+            report(finished, total, "正在检查离线文件 " + part.Name);
+            if (local.Length != part.Length || !Matches(local, 0, part)) return false;
+            local.Position = 0;
+            output.Position = start;
+            int n;
+            while ((n = local.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, n);
+                if (sinceReport.ElapsedMilliseconds >= 110)
+                {
+                    report(finished + local.Position, total, "正在安装" + title);
+                    sinceReport.Restart();
+                }
+            }
+        }
+        if (!Matches(output, start, part)) throw new IOException("本地写入校验未通过，请检查磁盘。");
+        return true;
+    }
+
     void Fetch(Part part, FileStream output, long start, long saved, string title)
     {
         Exception last = null;
-        int first = preferred;
-        for (int attempt = 0; attempt <= Prefixes.Length; attempt++)
+        var routes = Enumerable.Range(0, Prefixes.Length).Select(i => (preferred + i) % Prefixes.Length).ToList();
+        if (part.Name == AppName) routes.Insert(1, -1);
+        routes.Add(preferred);
+        bool slowRetry = true, canRetryPartial = true;
+        for (int attempt = 0; attempt < routes.Count; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            int line = (first + attempt) % Prefixes.Length;
-            // A final fresh request lets a good origin replace bad partial data.
-            if (attempt == Prefixes.Length)
-                saved = 0;
-            string status = line == 0 ? "正在下载" + title : "正在用备用线路下载" + title;
+            int line = routes[attempt];
+            long resumeOffset = saved;
+            string url = line < 0 ? SiteApp : Prefixes[line] + Release + part.Name;
+            string status = line == 0 ? "正在下载" + title
+                : line < 0 ? "正在从官网下载启动器" : "备用线路 " + line + " · " + title;
             report(finished + saved, total, attempt == 0 ? status : "正在切换下载线路…");
             try
             {
-                using (var remote = Open(Prefixes[line] + Release + part.Name, part.Length, ref saved))
+                using (var remote = Open(url, part.Length, ref saved))
                 {
+                    report(finished + saved, total, status);
+                    var watch = Stopwatch.StartNew();
+                    long from = saved;
                     output.Position = start + saved;
                     while (saved < part.Length)
                     {
@@ -273,6 +321,18 @@ internal sealed class Downloader
                             throw new WebException("文件下载中断。");
                         output.Write(buffer, 0, count);
                         saved += count;
+                        if (watch.ElapsedMilliseconds >= 18000 && saved < part.Length)
+                        {
+                            // Try just once on a stalled route. Never spin if all routes are slow.
+                            if (slowRetry && saved - from < watch.Elapsed.TotalSeconds * 32 * 1024
+                                && attempt < routes.Count - 1)
+                            {
+                                slowRetry = false;
+                                throw new WebException("当前线路过慢。");
+                            }
+                            from = saved;
+                            watch.Restart();
+                        }
                         if (sinceReport.ElapsedMilliseconds >= 110)
                         {
                             report(finished + saved, total, status);
@@ -283,10 +343,17 @@ internal sealed class Downloader
                 report(finished + saved, total, "正在检查" + title);
                 if (Matches(output, start, part))
                 {
-                    preferred = line;
+                    if (line >= 0) preferred = line;
                     return;
                 }
                 saved = 0;
+                // A corrupted partial prefix may have preceded a correct response. Recheck
+                // once from zero on this same route before abandoning an otherwise good source.
+                if (resumeOffset > 0 && canRetryPartial)
+                {
+                    canRetryPartial = false;
+                    routes.Insert(attempt + 1, line);
+                }
                 last = new InvalidDataException("下载文件校验不一致。");
             }
             catch (WebException e)
@@ -297,7 +364,7 @@ internal sealed class Downloader
             }
             token.ThrowIfCancellationRequested();
         }
-        throw new IOException("暂时连不上下载服务，或文件校验未通过。已保留下载进度，请稍后重试。", last);
+        throw new IOException("所有线路暂时不可用，或文件校验未通过。进度已保留，可重试或使用离线文件。", last);
     }
 
 #if INSTALLER_TESTS
@@ -314,8 +381,8 @@ internal sealed class Downloader
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
         req.UserAgent = "Mimi-mods-Setup/4.11";
-        req.Timeout = 14000;
-        req.ReadWriteTimeout = 20000;
+        req.Timeout = 8500;
+        req.ReadWriteTimeout = 12500;
         req.MaximumAutomaticRedirections = 6;
         req.AutomaticDecompression = DecompressionMethods.None;
         if (saved != 0)
@@ -334,6 +401,7 @@ internal sealed class Downloader
                 throw new WebException("不支持此下载范围。");
             if (
                 response.ResponseUri.Scheme != Uri.UriSchemeHttps
+                || (!String.IsNullOrEmpty(response.ContentEncoding) && !String.Equals(response.ContentEncoding, "identity", StringComparison.OrdinalIgnoreCase))
                 || (response.ContentLength >= 0 && response.ContentLength != size - saved)
                 || (response.ContentType ?? "").StartsWith("text/", StringComparison.OrdinalIgnoreCase)
             )

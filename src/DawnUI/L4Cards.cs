@@ -23,22 +23,6 @@ public static class DawnL4Cards
 
     // The model owns each row and its Visibility. Only lay out visible rows:
     // no placeholders for filtered items, and no rearrangement on each click.
-    static readonly DependencyProperty Slot = DependencyProperty.RegisterAttached(
-        "Ordinal",
-        typeof(TextBlock),
-        typeof(DawnL4Cards)
-    );
-
-    static void Position(UIElement item, int n)
-    {
-        var number = item.GetValue(Slot) as TextBlock;
-        if (number == null)
-            return;
-        string next = n.ToString("00");
-        if (number.Text != next)
-            number.Text = next;
-    }
-
     sealed class Shelf : Panel
     {
         int columns;
@@ -61,16 +45,10 @@ public static class DawnL4Cards
                 : 1;
             int n = 0;
             heights.Clear();
-            int index = 0;
-            if (star != null && star.Visibility == Visibility.Visible)
-                Position(star, ++index);
-            if (menu != null && menu.Visibility == Visibility.Visible)
-                Position(menu, ++index);
             foreach (UIElement child in InternalChildren)
             {
                 if (child.Visibility == Visibility.Collapsed)
                     continue;
-                Position(child, ++index);
                 int k = n % columns;
                 double col = Math.Round((k + 1) * width / columns) - Math.Round(k * width / columns);
                 // Horizontal StackPanel lets its only visible child fill the
@@ -150,13 +128,6 @@ public static class DawnL4Cards
         inset.Child = grid;
         row.Children.Insert(0, inset);
         Controls(grid, wide);
-        var index = DawnUI.Ordinal(1);
-        index.HorizontalAlignment = HorizontalAlignment.Left;
-        index.Width = 26;
-        ((TextBlock)index.Child).FontSize = 13;
-        Grid.SetColumnSpan(index, grid.ColumnDefinitions.Count);
-        grid.Children.Add(index);
-        row.SetValue(Slot, index.Child);
         new DawnUI.Tilt(
             row,
             grid,
@@ -166,7 +137,7 @@ public static class DawnL4Cards
         foreach (var words in grid.Children.OfType<StackPanel>().Where(x => Grid.GetColumn(x) <= 1))
         {
             var m = words.Margin;
-            words.Margin = new Thickness(39, m.Top, m.Right, m.Bottom);
+            words.Margin = new Thickness(2, m.Top, m.Right, m.Bottom);
         }
     }
 
@@ -224,7 +195,7 @@ public static class DawnL4Cards
         status.Margin = new Thickness(0, 3, 0, 0);
         grid.Children.Remove(status);
         words.Children.Insert(Math.Min(1, words.Children.Count), status);
-        words.Margin = new Thickness(39, 0, 10, 0);
+        words.Margin = new Thickness(2, 0, 10, 0);
         var add = F<Button>(model, "add");
         var remove = F<Button>(model, "remove");
         // When a file is missing Repair and Remove both appear. Stack the

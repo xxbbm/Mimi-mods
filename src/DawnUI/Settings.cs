@@ -380,6 +380,8 @@ public static partial class DawnUI
                 ReadLicense("Mimi.License")
                 + "\n\nDawnUI\n"
                 + ReadLicense("MMSJDY.DawnLicense")
+                + "\r\n\r\n"
+                + ReadLicense("Mimi.Galaxy")
                 + "\n\nMIT · 早期版本\n"
                 + ReadLicense("Mimi.MIT")
                 + "\n\nViGEm.NET\n"

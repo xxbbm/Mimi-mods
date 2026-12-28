@@ -12,13 +12,38 @@ internal static class DownloadTests
             throw new Exception(why);
     }
 
+    static void Locations()
+    {
+        var c = new InstallLocation.Disk { Root = @"C:\", Type = DriveType.Fixed, Available = 900000000000L };
+        var d = new InstallLocation.Disk { Root = @"D:\", Type = DriveType.Fixed, Available = 5000000000L };
+        var e = new InstallLocation.Disk { Root = @"E:\", Type = DriveType.Fixed, Available = 8000000000L };
+        var drives = new[] { e, c, d };
+        long small = Downloader.Total(false), large = Downloader.Total(true);
+        Assert(InstallLocation.Choose(drives, large, c.Root) == @"D:\Mimi-mods", "prefer D even if E is larger");
+        Assert(InstallLocation.Choose(drives, large, d.Root) == @"E:\Mimi-mods", "skip D when it is Windows");
+        d.Available = small;
+        Assert(InstallLocation.Choose(drives, small, c.Root) == @"D:\Mimi-mods", "small install fits");
+        Assert(InstallLocation.Choose(drives, large, c.Root) == @"E:\Mimi-mods", "full install needs another disk");
+        d.Type = DriveType.Removable;
+        Assert(InstallLocation.Choose(drives, small, c.Root) == @"E:\Mimi-mods", "skip USB");
+        e.Type = DriveType.Network;
+        Assert(InstallLocation.Choose(drives, small, c.Root) == null, "system disk needs user choice");
+        Assert(InstallLocation.Inside(@"D:\Mimi-mods") == @"D:\Mimi-mods", "do not nest a second folder");
+        Assert(InstallLocation.Inside(@"E:\Games\Mimi-mods") == @"E:\Games\Mimi-mods", "custom base");
+        Console.WriteLine("PASS data drive selection, USB avoidance, disk size and folder names.");
+    }
+
     static void Manifest()
     {
+        Locations();
         Assert(Downloader.All.Length == 33, "unexpected files");
         Assert(Downloader.Total(true) - Downloader.Total(false) == 2769116270L, "optional download length");
         Assert(Downloader.All.Select(p => p.Name).Distinct().Count() == Downloader.All.Length, "duplicate name");
         Assert(Downloader.All.Last().Name == "Mimi-mods.exe", "application name");
-        Console.WriteLine("Manifest and component sizes verified.");
+        Assert(Downloader.Prefixes.Length >= 6 && Downloader.Prefixes[0] == "", "direct route + five alternatives");
+        Assert(Downloader.Prefixes.Skip(1).All(x => new Uri(x).Scheme == "https"), "non HTTPS mirror");
+        Assert(Downloader.Prefixes.Distinct().Count() == Downloader.Prefixes.Length, "duplicate mirror");
+        Console.WriteLine("Manifest, HTTPS fallback routes and component sizes verified.");
     }
 
     static void Volumes(string payload, string target)
@@ -113,6 +138,35 @@ internal static class DownloadTests
         };
         recheck.Run(true);
         Console.WriteLine("PASS optional installation, all hashes and local file reuse.");
+
+        var emergency = new Downloader(Path.Combine(target, "fallback"), false, progress, CancellationToken.None);
+        int sources = 0;
+        emergency.TestSource = (url, offset) =>
+        {
+            if (url.EndsWith("backrooms-01.bin"))
+            {
+                Assert(url.StartsWith(Downloader.Prefixes[sources] + Downloader.Release), "wrong source order");
+                if (++sources < Downloader.Prefixes.Length) throw new WebException("unavailable");
+            }
+            if (url.EndsWith("Mimi-mods.exe"))
+            {
+                if (!url.StartsWith("https://mimi-mods.vercel.app/")) throw new WebException("exe blocked");
+                return File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods.exe"));
+            }
+            return File.OpenRead(Path.Combine(payload, Path.GetFileName(url)));
+        };
+        emergency.Run(false);
+        Assert(sources == Downloader.Prefixes.Length, "last mirror not reached");
+
+        var local = new Downloader(Path.Combine(target, "offline"), false, progress, CancellationToken.None);
+        local.Offline = payload;
+        local.TestSource = (url, offset) =>
+        {
+            Assert(url.EndsWith("Mimi-mods.exe"), "offline parts were not reused");
+            return File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods.exe"));
+        };
+        local.Run(false);
+        Console.WriteLine("PASS final mirror, website executable and offline pack volumes.");
     }
 
     public static int Main(string[] args)

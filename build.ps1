@@ -1,8 +1,12 @@
 [CmdletBinding()]
 param(
     [switch]$Test,
+    [switch]$DesktopTest,
+    [string]$Screenshots,
     [string]$DriverInstaller,
-    [string]$ClientPackage
+    [switch]$WithoutDriver,
+    [string]$ClientPackage,
+    [string]$WebViewPackage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +29,7 @@ function Invoke-Compiler([string[]]$Options) {
 }
 
 if ($DriverInstaller) { $DriverInstaller = (Resolve-Path -LiteralPath $DriverInstaller).Path }
+if ($WebViewPackage) { $WebViewPackage = (Resolve-Path -LiteralPath $WebViewPackage).Path }
 if ($ClientPackage) { $ClientPackage = (Resolve-Path -LiteralPath $ClientPackage).Path }
 Push-Location $PSScriptRoot
 try {
@@ -49,7 +54,33 @@ try {
     } finally { $archive.Dispose() }
     Verify-File $lib '4458301000B732D115521E99F9936F4EDB70D6CEB3036EF158715E0E6B8902E0'
 
+    # The desktop renderer uses the installed Evergreen runtime. Embed the fixed, verified SDK
+    # files so no loose application DLLs are required by the download or portable builds.
+    $webVersion = '1.0.3405.78'
+    $webHash = 'D035807B2AABA871E8C014759626F566E96934E6CE6F0587056EE81D5228C373'
+    if (!$WebViewPackage) {
+        $WebViewPackage = Join-Path $PSScriptRoot ".cache\webview2-$webVersion.zip"
+        if (!(Test-Path -LiteralPath $WebViewPackage)) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $url = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webVersion/microsoft.web.webview2.$webVersion.nupkg"
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$WebViewPackage.tmp" -TimeoutSec 120
+            Verify-File "$WebViewPackage.tmp" $webHash
+            Move-Item -LiteralPath "$WebViewPackage.tmp" -Destination $WebViewPackage -Force
+        }
+    }
+    Verify-File $WebViewPackage $webHash
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($WebViewPackage)
+    try {
+        foreach ($name in 'lib/net462/Microsoft.Web.WebView2.Core.dll','lib/net462/Microsoft.Web.WebView2.Wpf.dll','runtimes/win-x64/native/WebView2Loader.dll') {
+            $target = Join-Path $PSScriptRoot ('.cache\' + [IO.Path]::GetFileName($name))
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($name),$target,$true)
+        }
+    } finally { $archive.Dispose() }
+    & .\ui\Build-Interface.ps1 -Target desktop
+
     $references = @(
+        '/r:System.Web.Extensions.dll','/r:System.Net.Http.dll',
+        '/r:.cache\Microsoft.Web.WebView2.Core.dll','/r:.cache\Microsoft.Web.WebView2.Wpf.dll',
         '/nologo','/optimize+','/platform:x64','/codepage:65001','/utf8output',
         "/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll",
         "/r:$fx\WPF\PresentationFramework.dll",'/r:System.Xaml.dll','/r:System.Core.dll',
@@ -59,6 +90,10 @@ try {
     $restart = 'Binaries/Win64/ue4ss/Mods/MMSRestart'
     [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '.cache\enabled.txt'),[byte[]]@())
     $resources = @(
+        '/resource:.cache\desktop.html,Mimi.Window',
+        '/resource:.cache\Microsoft.Web.WebView2.Core.dll,Web.Core',
+        '/resource:.cache\Microsoft.Web.WebView2.Wpf.dll,Web.Wpf',
+        '/resource:.cache\WebView2Loader.dll,Web.Loader',
         '/define:LAUNCHER','/resource:installer\pack-manifest.txt,Mimi.Parts','installer\Downloader.cs',
         "/resource:$lib,Pad.Client", '/resource:THIRD_PARTY\ViGEm.NET.txt,Pad.License',
         '/resource:resources\backrooms.tsv,Plan', '/resource:resources\keys.ini,Keys48',
@@ -68,7 +103,9 @@ try {
         "/resource:resources\MMSRestart.lua,$restart/Scripts/main.lua",
         "/resource:.cache\enabled.txt,$restart/enabled.txt",
         '/resource:resources\MMSJDY-Night.ico,Night.ico',
+        '/resource:resources\level-zero.jpg,LevelZero',
         '/resource:THIRD_PARTY\DawnUI.md,MMSJDY.DawnLicense',
+        '/resource:THIRD_PARTY\UiverseGalaxy.txt,Mimi.Galaxy',
         '/resource:LICENSE,Mimi.License', '/resource:LICENSES\Core-MIT.txt,Mimi.MIT',
         '/resource:resources\overlays\Backrooms.ico,backrooms.ico',
         '/resource:resources\overlays\left4dead2.ico,left4dead2.ico',
@@ -81,13 +118,29 @@ try {
         '/resource:resources\overlays\MMSHost.lua,Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/main.lua',
         '/resource:.cache\enabled.txt,Binaries/Win64/ue4ss/Mods/MMSHost/enabled.txt'
     )
-    if ($DriverInstaller) {
+    if (!$WithoutDriver -and !$DriverInstaller) {
+        $DriverInstaller = Join-Path $PSScriptRoot '.cache\ViGEmBus_1.22.0_x64_x86_arm64.exe'
+        if (!(Test-Path -LiteralPath $DriverInstaller)) {
+            $url='https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$DriverInstaller.tmp" -TimeoutSec 120
+            Verify-File "$DriverInstaller.tmp" '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A'
+            Move-Item -LiteralPath "$DriverInstaller.tmp" -Destination $DriverInstaller -Force
+        }
+    }
+    if ($DriverInstaller -and !$WithoutDriver) {
         Verify-File $DriverInstaller '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A'
         $resources += "/resource:$DriverInstaller,Pad.ViGEmBus"
+        $resources += '/resource:THIRD_PARTY\ViGEmBus.txt,Pad.BusLicense'
     }
     $sources = @(Get-ChildItem -Path src -Filter '*.cs' -File -Recurse | Sort-Object FullName | ForEach-Object { $_.FullName })
     Invoke-Compiler (@('/target:winexe','/main:Program','/out:bin\Mimi-mods.exe','/win32icon:resources\MMSJDY.ico') + $resources + $sources)
     Write-Host "Built $PSScriptRoot\bin\Mimi-mods.exe"
+    if ($DesktopTest) {
+        Invoke-Compiler (@('/target:exe','/main:DesktopTests','/out:bin\DesktopTests.exe','tests\DesktopTests.cs') + $resources + $sources)
+        & .\bin\DesktopTests.exe "$Screenshots"
+        if ($LASTEXITCODE -ne 0) { throw 'Desktop tests failed.' }
+    }
     if ($Test) {
         $mapping = @($sources | Where-Object { $_ -like '*\Mapping\*' })
         foreach ($suite in 'Hold','Model','Runner','Integration','Serial','Launcher') {

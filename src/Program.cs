@@ -33,7 +33,8 @@ internal static class Program
                     "MMSJDY",
                     "ModManager"
                 );
-                application.Run(new Studio(settings));
+                bool classic = Array.Exists(Environment.GetCommandLineArgs(), a => a == "--classic");
+                application.Run(classic ? new Studio(settings) : DesktopRuntime.Create(settings));
             }
             catch (Exception ex2)
             {

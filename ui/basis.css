@@ -1,0 +1,46 @@
+.device{position:absolute;top:247px;left:104px;width:218px;height:158px;border-radius:17px;isolation:isolate;perspective:760px;transition:box-shadow .3s,background-color .24s;transform-style:preserve-3d}
+#macro{top:413px}
+.device:hover,.device:focus-visible{box-shadow:0 5px 15px #1a27400c,inset 0 0 0 1px var(--line);background:#23305606}
+.device i{position:absolute;left:26px;top:1px;width:166px;height:124px;pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 3px #10182927);transition:filter .3s}
+.device:hover i,.device:focus-visible i{filter:drop-shadow(0 7px 5px #10182933)}
+.device:after{content:"打开";position:absolute;right:18px;bottom:13px;font-size:12px;color:var(--muted);opacity:0;transform:translateY(2px);transition:opacity .18s,transform .2s}
+.device:hover:after,.device:focus-visible:after{opacity:1;transform:none}
+#deck{position:absolute;left:332px;top:247px;display:grid;grid-template-columns:repeat(3,184px);grid-auto-rows:75px;gap:8px 10px}
+.tile{position:relative;width:184px;height:75px;text-align:left;border-radius:14px;overflow:visible;color:var(--ink);outline:none}
+.tile:nth-child(3n){position:relative;left:1px}
+.face{position:absolute;display:block;left:0;top:0;width:184px;height:75px;isolation:isolate;pointer-events:none;transform-origin:center center;overflow:hidden;border-radius:14px;background:var(--card);transition:background-color .16s;backface-visibility:hidden}
+.face:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 0 transparent;transition:box-shadow .14s}
+.tile.over .face{pointer-events:auto}
+.tile.over .face:after{box-shadow:inset 0 0 0 1px #3d536514}
+.tile[aria-pressed=true] .face{background:var(--selected)}
+.tile[aria-pressed=true] .face:after{box-shadow:inset 0 0 0 2px var(--accent)}
+.tile:focus-visible{outline:0}
+.tile:focus-visible .face{outline:2px dashed var(--active);outline-offset:2px}
+.face>*{display:block;position:absolute;margin:0;pointer-events:none}
+.face b{left:14px;top:14px;font-size:15px;line-height:21px;font-weight:650;transition:color .16s;white-space:nowrap}
+.tile[aria-pressed=true] b,.tile[aria-pressed=true] .tag{color:var(--active)}
+.brief{left:14px;top:41px;font-size:12px;line-height:17px;color:var(--muted);white-space:nowrap}
+.long{top:45px;left:18px;line-height:20.5px;color:var(--muted);width:268px;font-size:13px;opacity:0;overflow-wrap:anywhere}
+.keysLine{border-top:1px solid var(--line);left:18px;bottom:13px;padding-top:10px;font-size:12.5px;line-height:18px;font-weight:600;width:268px;opacity:0;color:var(--ink);white-space:nowrap}
+.tag{top:16px;right:18px;line-height:18px;font-size:12px;font-weight:500;color:var(--muted);opacity:0}
+.face .wave,.tile>.spray{display:block;position:absolute;top:0;left:0;pointer-events:none;overflow:visible;user-select:none}
+.face .wave{z-index:0;width:100%;height:100%}
+.face>:not(.wave){z-index:1}
+.tile>.spray{transform-origin:center center;z-index:3}
+.tile[aria-pressed=true] .face:after{transition:none}
+.tile.wetting .face:after{box-shadow:none;transition:none}
+.tile.wetting .face{background:var(--wash,var(--card));transition:none}
+.tile.wetting .face b,.tile.wetting .tag{color:var(--letter,var(--ink));transition:none}
+.tile.wetting .face{will-change:transform}
+.tile .spray,.tile .wave,.tile .spray *,.tile .wave *{pointer-events:none}
+
+#bulk button.running{background-color:var(--tint);box-shadow:inset 0 0 0 1px var(--edge)}
+#bulk button{transition:background-color .14s,box-shadow .14s}
+.tide{position:absolute;display:block;pointer-events:none;overflow:visible;left:332px;top:247px;width:573px;height:324px;user-select:none;z-index:19}
+.tide *{pointer-events:none}
+.tile.washing .face:after{box-shadow:none;transition:none}
+.tile.washing .face{transition:none}
+.tile.washing .face b{transition:color .087s}
+.tile .face>.washBase,.tile .face>.washFront{display:block;position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:var(--card)}
+.tile .face>.washBase[data-on=true],.tile .face>.washFront[data-on=true]{background:var(--selected);box-shadow:inset 0 0 0 2px var(--accent)}
+.tile .face>.washFront{will-change:clip-path}
