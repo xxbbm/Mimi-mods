@@ -54,7 +54,8 @@ internal partial class Studio
             var active = m.Detected();
             var installed = Enumerable.Range(0,Package.Modules.Count)
                 .Where(i => active.Contains(Package.Modules[i].Key)).ToArray();
-            return new { dir=m.Root, installed, undo=m.CanRestore || m.Pending, pending=m.Pending };
+            return new { dir=m.Root, installed, scriptUpdate=m.NeedsScriptUpdate(active),
+                undo=m.CanRestore || m.Pending, pending=m.Pending };
         }
 
         object LocateBack(string folder)

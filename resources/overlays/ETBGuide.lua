@@ -1,6 +1,7 @@
 -- ETBGuide
 -- Local-only route markers. No save, network or progression edits.
 local H=require("UEHelpers")
+local Gate = require("MimiTravel")
 local function log(s) print("[ETBGuide] "..tostring(s).."\n") end
 local function valid(a) return a and a:IsValid() end
 local function alive(a)
@@ -8,20 +9,9 @@ local function alive(a)
 end
 local savedPC
 local function controller(refresh)
- -- Steam listen servers have one controller per client. Select the viewport
- -- owner, never a controller based on spawn order or server authority.
- if refresh or not alive(savedPC) then
-  savedPC=nil
-  local vp=H.GetGameViewportClient()
-  if valid(vp) then
-   local pc=H.GetGameplayStatics():GetPlayerController(vp,0)
-   if alive(pc) and pc:IsLocalPlayerController() then
-    local world=pc:GetWorld()
-    local current=vp:GetWorld()
-    if valid(world) and valid(current) and world:GetAddress()==current:GetAddress() then savedPC=pc end
-   end
-  end
- end
+ -- Do not trust the controller from the previous character tick. Seamless
+ -- travel can replace the local world without a LoadMap notification.
+ savedPC=Gate.view(H,false,false)
  return savedPC
 end
 local function v(x,y,z) return {X=x,Y=y,Z=z} end
@@ -156,6 +146,28 @@ local function clear()
  if valid(overlay) then dismiss(overlay)
  else for _,t in ipairs(labels or {}) do if state~=S then break end dismiss(t) end end
 end
+-- This fallback runs only when our own overlay could not be created. Ask
+-- the active viewport for its roots instead of walking every UserWidget,
+-- which includes templates and objects the previous level still owns.
+local function rootsHere()
+ local state=S
+ if Gate.busy() or not valid(S.world) or S.worldId~=Gate.world then return {} end
+ local lib=StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
+ local cls=StaticFindObject("/Script/UMG.UserWidget")
+ if not valid(lib) or not valid(cls) then return {} end
+ local found,out={},{}
+ if not pcall(function() lib:GetAllWidgetsOfClass(state.world,found,cls,true) end) then return out end
+ for _,ref in ipairs(found) do
+  if S~=state or Gate.busy() then return {} end
+  pcall(function()
+   local ui=ref
+   if not ui.IsValid then ui=ref:get() end
+   local world=valid(ui) and ui:GetWorld()
+   if valid(world) and world:GetAddress()==state.worldId then out[#out+1]=ui end
+  end)
+ end
+ return out
+end
 local function panel()
  local state=S
  local canvas=StaticFindObject("/Script/UMG.CanvasPanel")
@@ -185,7 +197,7 @@ local function panel()
  if os.clock()<(S.panelQuery or 0) then return end
  S.panelQuery=os.clock()+.45
  local best,rank=nil,-1
- for _,ui in ipairs(FindAllOf("UserWidget") or {}) do
+ for _,ui in ipairs(rootsHere()) do
   if valid(ui) and valid(ui.WidgetTree) and ui:IsInViewport() and ui:IsVisible() then
    local p=ui.WidgetTree.RootWidget
    if valid(p) and p:IsA(canvas) then
@@ -285,7 +297,7 @@ end
 local function grass()
  if separateNotice then return end
  local index=0
- for _,ui in ipairs(FindAllOf("UserWidget") or {}) do
+ for _,ui in ipairs(rootsHere()) do
   if valid(ui) and valid(ui.WidgetTree) and ui:IsInViewport() and ui:GetClass():GetFullName():lower():find("/game/mods/nofog/text",1,true) then
    local root=ui.WidgetTree.RootWidget
    if valid(root) then
@@ -660,18 +672,14 @@ function Route.point(p)
     and math.abs(p.X)<1e9 and math.abs(p.Y)<1e9 and math.abs(p.Z)<1e9
 end
 local function inWorld(a)
- if not alive(a) or not valid(S.world) then return false end
+ if not valid(a) or not valid(S.world) then return false end
  local w=a:GetWorld()
- return valid(w) and w:GetAddress()==S.world:GetAddress()
+ return valid(w) and w:GetAddress()==S.world:GetAddress() and not a:IsActorBeingDestroyed()
 end
 local function refreshTeam()
  local state=S
  if not inWorld(S.pawn) then return end
- if S.ignored and S.teamDue and S.tick<S.teamDue and S.capsuleOwner==S.pawn:GetAddress() and S.crouch==S.pawn.bIsCrouched then
-  local current=true
-  for _,p in ipairs(S.ignored) do if not inWorld(p) then current=false break end end
-  if current then return end
- end
+ if S.ignored and S.teamDue and S.teamDue==S.stepNo and S.capsuleOwner==S.pawn:GetAddress() then return end
  local mine=S.pawn:GetAddress()
  local ids={[mine]=true}
  -- Pawn names change on respawn/possession. The PlayerState is stable within this world.
@@ -685,7 +693,7 @@ local function refreshTeam()
  if roster and #roster<=32 then
   local function take(i)
    local ps=roster[i]
-   if valid(ps) and (not ps.GetWorld or inWorld(ps)) then
+   if valid(ps) and (not ps.GetWorld or inWorld(ps)) and ps.bIsInactive~=true then
     ids[ps:GetAddress()]=true
     local key=ps:GetFullName()
     rostered[key]=true
@@ -706,7 +714,8 @@ local function refreshTeam()
   end
  end
  S.teamKeys=keys S.teamIndex=byId S.rostered=rostered
- S.teamDue=S.tick+(retry and 1 or 4) S.ignored=list S.teamIds=ids
+ S.teamDue=not retry and S.stepNo or nil
+ S.ignored=list S.teamIds=ids
  if not S.radius or S.capsuleOwner~=mine or S.crouch~=S.pawn.bIsCrouched then
   S.crouch=S.pawn.bIsCrouched S.profile=nil
   S.capsuleOwner=mine S.radius=34 S.height=88
@@ -2344,21 +2353,21 @@ local function change(delta,vertical)
 end
 function U.chat(period)
  local now=os.clock()
- if not S.chat or now>=(S.chatDue or 0) or (not period and now-(S.chatAt or -1)>.08)
-    or (S.chat[1] and not valid(S.chat[1])) then
-  S.chat=FindAllOf("WB_RdYmCustonChat_C") or {}
-  S.chatDue=now+(period or .35) S.chatAt=now
+ if Gate.busy() then return true end
+ if period and now<(S.chatDue or 0) then return S.chatFocused end
+ S.chatDue=now+math.min(period or 0,.08)
+ S.chatFocused=false
+ for _,w in ipairs(FindAllOf("WB_RdYmCustonChat_C") or {}) do
+  if valid(w) then
+   local world=w:GetWorld()
+   if valid(world) and world:GetAddress()==S.worldId and
+      (w:HasKeyboardFocus() or w:HasFocusedDescendants()) then S.chatFocused=true break end
+  end
  end
- for _,w in ipairs(S.chat) do
-  if valid(w) and (w:HasKeyboardFocus() or w:HasFocusedDescendants()) then return true end
- end
- return false
+ return S.chatFocused
 end
 function U.loading()
- if not U.loadUntil then return false end
- if os.clock()<U.loadUntil then return true end
- U.loadUntil=nil
- return false
+ return Gate.busy()
 end
 function U.current(pc)
  if U.loading() or S.cleanUp=="travel" or not alive(pc) or not pc:IsLocalPlayerController() then return false end
@@ -4512,6 +4521,10 @@ end
 local lastError,previous,slow="",-2,-1
 local function step(now)
  local state=S
+ if not controller(true) or state~=S then
+  if state==S and S.worldId and S.cleanUp~="travel" then detachWorld() end
+  return
+ end
  S.stepStart=now
  S.stepNo=(S.stepNo or 0)+1
  local ok,e=pcall(U.frame,now)
@@ -4542,12 +4555,11 @@ local function step(now)
   local view=pc:GetViewTarget()
   if not valid(view) or view:GetAddress()~=S.owner then suspend("camera") return end
   S.world=w S.pawn=pawn
-  -- Recheck actors immediately before passing their wrappers to a trace.
+  -- Resolve peers from the current roster for this frame only. A departing
+  -- character can still appear valid after it has left the player array.
   if (S.live and now>=(S.glideDue or 0)) or S.job then
-   for _,other in ipairs(S.ignored or {}) do
-    local ow=alive(other) and other:GetWorld()
-    if not valid(ow) or ow:GetAddress()~=S.worldId then S.teamDue=nil refreshTeam() break end
-   end
+   refreshTeam()
+   if S~=state then return end
   end
   local hud=S.bearing and not S.row
   local move=S.live and now>=(S.glideDue or 0)
@@ -4587,6 +4599,7 @@ local function pass(f,t)
  local before,route,live,walk=S,S.route,S.live,S.walk
  local start=os.clock()
  local good,e=pcall(f,t)
+ if f==step then before.ignored=nil end
  if before~=S then return end
  if good and f==step then
   local cost=os.clock()-start
@@ -4682,7 +4695,6 @@ end
 -- A map replacement invalidates all actor, HUD, hint, search and texture references.
 -- Do not invoke any engine methods on a wrapper belonging to the outgoing map.
 local function onTravel()
- U.loadUntil=nil
  S={}
  enabled=false savedPC=nil system=nil mathlib=nil slow=-1 retryAt=0 previous=-2
  U.held=nil U.pollDue=nil U.suppress=nil U.untilKey=nil
@@ -4690,20 +4702,20 @@ local function onTravel()
  U.set("ETBGaiaSettingsRequested",false)
  U.set("ETBGaiaPanelRequested",false)
 end
--- Do not allocate widgets or poll retired controllers in a loading screen.
--- Post-load discards the entire old state. A timed fallback covers a
--- cancelled travel for which the engine never emits the matching post.
-if type(RegisterLoadMapPostHook)=="function" and pcall(RegisterLoadMapPostHook,onTravel)
-   and type(RegisterLoadMapPreHook)=="function" then
- pcall(RegisterLoadMapPreHook,function() U.loadUntil=os.clock()+4 end)
-end
+Gate.onSwitch=onTravel
+if RegisterLoadMapPreHook then pcall(RegisterLoadMapPreHook,onTravel) end
+if RegisterLoadMapPostHook then pcall(RegisterLoadMapPostHook,onTravel) end
 RegisterHook("/Script/Engine.PlayerController:ClientRestart",function(context)
+ -- ClientRestart runs before a possession change is complete. Avoid any
+ -- reflected call on its argument. The next tick resolves the local pawn.
+ S.teamDue=nil
+ if Gate.busy() then return end
  if context then
   local good,remote=pcall(function()
    local pc=context:get()
-   return valid(pc) and not pc:IsLocalPlayerController()
+   return not valid(pc) or pc:GetAddress()~=Gate.controller
   end)
-  if good and remote then S.teamDue=nil return end
+  if not good or remote then return end
  end
  S.kindAddr=nil
  if enabled and S.owner then S.paused=true S.cleanUp="restart" S.resumeAt=nil stopPlan() end

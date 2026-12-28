@@ -1,5 +1,7 @@
 -- MMSJDY • Local room management for Escape the Backrooms
 local H=require("UEHelpers")
+local Gate = require("MimiTravel")
+Gate.syncLevel=true
 local function log(x) print("[MMSHost] "..tostring(x).."\n") end
 local function valid(x) return x and x:IsValid() end
 local function same(a,b) return valid(a) and valid(b) and a:GetAddress()==b:GetAddress() end
@@ -33,17 +35,12 @@ local S={opts={team=true,items=true,air=true,speed=true,level=true,lock=false,en
 local function share(v) if S.flag~=v then shared("MMSHostNoTeamFire",v) S.flag=v end end
 share(false)
 local function context()
- local view=H.GetGameViewportClient()
- if not valid(view) then return end
- local pc=H.GetGameplayStatics():GetPlayerController(view,0)
- if not valid(pc) or not pc:IsLocalPlayerController() or not pc:HasAuthority() or pc:IsActorBeingDestroyed() then return end
- local w=pc:GetWorld()
- if not valid(w) or not same(w,view:GetWorld()) or not valid(w.PersistentLevel) then return end
- local gm,gs,me=w.AuthorityGameMode,w.GameState,pc.PlayerState
- if not valid(gm) or not valid(gs) or not valid(me) or not same(me:GetOwner(),pc)
+ local pc,w,gs,me=Gate.view(H,true,true)
+ if not pc then return end
+ local gm=w.AuthorityGameMode
+ if not valid(gm) or not same(me:GetOwner(),pc)
   or not H.GetKismetSystemLibrary():IsServer(w) then return end
  local map=w:GetFName():ToString()
- if map:find("MainMenu") or map:find("Transition") or map:find("Splash") then return end
  local lobby=gs:GetClass():GetFName():ToString()=="Lobby_GS_C"
  local game=StaticFindObject("/Game/Modes/MP_GameMode.MP_GameMode_C")
  if not lobby and not (valid(game) and gm:IsA(game)) then return end
@@ -1861,6 +1858,7 @@ function Panel.owner(c)
 end
 function Panel.bound(o)
  if not o or o.epoch~=(S.generation or 0) then return false end
+ if Gate.busy() then return nil end
  local v=H.GetGameViewportClient()
  if not valid(v) then return nil end
  if v:GetAddress()~=o.view then return false end
@@ -2199,6 +2197,7 @@ local function handoff(c,t)
  end
 end
 local function f1()
+ if Gate.busy() then return end
  local t=os.clock()
  if t<(S.lastKey or -1)+.22 then return end
  S.lastKey=t
@@ -2218,7 +2217,7 @@ local function f1()
  end)
 end
 local function click()
- if S.paused or not U.ui or U.leaving then return end
+ if Gate.busy() or S.paused or not U.ui or U.leaving then return end
  local gen,epoch,serial=U.entered,S.generation or 0,U.serial
  ExecuteInGameThread(function()
   run(function()
@@ -2232,7 +2231,7 @@ local function click()
  end)
 end
 local function esc()
- if not U.ui then return end
+ if Gate.busy() or not U.ui then return end
  local epoch,serial=S.generation or 0,U.serial
  ExecuteInGameThread(function()
   if epoch~=(S.generation or 0) or serial~=U.serial or not U.ui then return end
@@ -2326,6 +2325,7 @@ local function pauseRoom()
 end
 local function step(t)
  local c=context()
+ if Gate.busy() then return end
  if not c then if S.key then pauseRoom() end S.next=t+.42 return end
  if not Panel.sync(c) then return end
  if S.paused then
@@ -2350,6 +2350,7 @@ local function step(t)
 end
 local function tick()
  if stopped then return true end
+ if Gate.busy() then return false end
  local now=os.clock()
  if (S.paused or (not U.ui and not S.flight)) and now<S.next then return false end
  if U.ui and U.settled and not S.redraw and not U.leaving and not U.grow and not U.blink
@@ -2362,9 +2363,12 @@ local function tick()
  return false
 end
 local function travel() reset(true) end
+Gate.onSwitch=travel
 
 
 
+-- Drop the outgoing panel before any queued clicks can see the next level.
+if RegisterLoadMapPreHook then pcall(RegisterLoadMapPreHook,travel) end
 RegisterLoadMapPostHook(travel)
 RegisterKeyBind(Key.F1,f1)
 RegisterKeyBind(Key.ESCAPE,esc)

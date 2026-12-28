@@ -12,7 +12,7 @@ function l4Download(then){
   else if(ready===false)toast('未找到完整的模组包，请重新打开启动器。',true)
  };
  if(d.download>0){act();return}
- confirmBox('下载求生之路 2 模组包？',`<div class="card row"><i class="leftPic gameMini"></i><div><b>求生之路 2　·　2.77 GB</b><p class="note">含 93 项可选内容，支持暂停和继续。</p></div></div><p class="mt">保存在启动器所在文件夹。优先使用 GitHub，连接失败时自动切换镜像并校验文件。下载不会改动游戏。</p>`,'开始下载',act)
+ confirmBox('下载求生之路 2 模组包？',`<div class="card row"><i class="leftPic gameMini"></i><div><b>求生之路 2　·　2.77 GB</b><p class="note">含 93 项可选内容，支持暂停和继续。</p></div></div><p class="mt">保存在启动器所在文件夹。自动选择较快的下载线路，断线后可续传。下载完成后会校验文件。下载不会改动游戏。</p>`,'开始下载',act)
 }
 function doPatch(remove=false){
  requireL(()=>confirmBox(remove?'还原稳定性补丁？':'安装 DXVK 和 L4N？',

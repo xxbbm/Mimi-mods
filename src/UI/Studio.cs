@@ -344,6 +344,7 @@ internal partial class Studio : Window
     private bool pending;
 
     private bool canRestore;
+    private bool scriptUpdate;
 
     private string[] tips = new string[12]
     {
@@ -1149,7 +1150,7 @@ internal partial class Studio : Window
         StackPanel stackPanel = Line(
             viewbox,
             Pad(T("Mimi-mods", 17.0, "Paper", true), 9.0),
-            Pad(T("v4.11.1", 12.0, "Paper"), 10.0, 2.0)
+            Pad(T("v" + ReleaseUpdate.Current.ToString(), 12.0, "Paper"), 10.0, 2.0)
         );
         stackPanel.Children[2].Opacity = 0.77;
         stackPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
@@ -2392,7 +2393,10 @@ internal partial class Studio : Window
         }
         else
         {
-            Say("已安装 " + mods.Count((Row x) => x.installed) + " 项   ·   应用前会列出文件变更");
+            if (scriptUpdate)
+                Say("有联机修复待安装，请点「应用并更新」。", "Accent");
+            else
+                Say("已安装 " + mods.Count((Row x) => x.installed) + " 项   ·   应用前会列出文件变更");
         }
     }
 
@@ -2416,6 +2420,7 @@ internal partial class Studio : Window
         pending = manager != null && manager.Pending;
         canRestore = manager != null && manager.CanRestore;
         HashSet<string> hashSet = ((manager == null) ? new HashSet<string>() : manager.Detected());
+        scriptUpdate = manager != null && manager.NeedsScriptUpdate(hashSet);
         foreach (Row mod in mods)
         {
             mod.installed = hashSet.Contains(mod.spec.Key);

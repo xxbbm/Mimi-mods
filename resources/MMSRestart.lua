@@ -1,6 +1,7 @@
 -- MMSJDY | Escape the Backrooms | Triple ESC to restart the current story level
 -- Uses the same action as the pause menu. Never send a server command or load a map.
 local H = require("UEHelpers")
+local Gate = require("MimiTravel")
 local WINDOW, LOCKOUT = 1.0, 3.0
 local lastKey, serial = -1, 0
 local sequence, unlockAt = nil, 0
@@ -12,13 +13,8 @@ end
 -- Read the local controller again after every key. Do not retain Unreal objects
 -- across a menu close, a map transition or a respawn.
 local function context()
-    local viewport = H.GetGameViewportClient()
-    local statics = H.GetGameplayStatics()
-    if not valid(viewport) or not valid(statics) then return end
-    local pc = statics:GetPlayerController(viewport, 0)
-    if not valid(pc) or not pc:IsLocalPlayerController() or not pc:HasAuthority() then return end
-    local world = pc:GetWorld()
-    if not valid(world) or not valid(world.AuthorityGameMode) then return end
+    local pc, world = Gate.view(H, false, true)
+    if not pc then return end
     local gi = world.OwningGameInstance
     -- In The Hub the same button means Return to Lobby.
     if not valid(gi) or gi.CurrentMode ~= 0 then return end
@@ -71,14 +67,17 @@ local function inspect(t, id)
 end
 
 local function pressed()
+    if Gate.busy() then sequence = nil return end
     local t = os.clock()
     if t - lastKey < 0.04 then return end
     lastKey = t
     serial = serial + 1
     local id = serial
+    local generation = Gate.epoch
     -- The game may be paused. Give the normal ESC handler time to update the UI.
     ExecuteWithDelay(24, function()
         ExecuteInGameThread(function()
+            if generation ~= Gate.epoch or Gate.busy() then sequence = nil return end
             local ok, err = pcall(inspect, t, id)
             if not ok then
                 sequence = nil
@@ -88,5 +87,8 @@ local function pressed()
     end)
 end
 
+if RegisterLoadMapPreHook then
+    RegisterLoadMapPreHook(function() sequence = nil serial = serial + 1 end)
+end
 RegisterKeyBind(Key.ESCAPE, pressed)
 

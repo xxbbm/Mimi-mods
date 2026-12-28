@@ -1,4 +1,4 @@
-# Mimi-mods 4.11.1 安装器和官网
+# Mimi-mods 4.11.2.1 安装器和官网
 
 普通玩家请直接使用[官网](https://mimi.pwpxx.top/)的「下载 Windows 安装器」。本页供维护者使用。
 
@@ -9,16 +9,18 @@
 ```powershell
 .\build.ps1 -Test
 .\installer\Build-Setup.ps1 -Test -GuideTest
-node --test tests/UpdateRelay.mjs
-.\installer\Stage-Release.ps1 -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe
+.\support\Build-Report.ps1 -Test
+node --test tests/UpdateRelay.mjs tests/Delivery.mjs
+.\installer\Build-Offline.ps1 -Volumes .\.cache\volumes
+.\installer\Stage-Release.ps1 -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe -PreviousUpdate .\.cache\v4.11.1\Mimi-mods.exe
 ```
 
-请将 [v4.11 原版启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/Mimi-mods.exe)先放在 `.cache\v4.11\Mimi-mods.exe`，正式部署需要它来兼容旧安装器。仅本地调试可省略 `-PreviousLauncher`。接口测试需要 Node.js 20 或更新版本。
+构建离线包前，把 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 的 4 个后室分卷放到 `.cache\volumes`，或按下文从原始整包拆分。正式部署时，将 [v4.11 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/Mimi-mods.exe) 和 [v4.11.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/Mimi-mods.exe) 分别放在上面两个路径，供旧安装器使用。打包脚本会核对原版文件摘要。接口测试需要 Node.js 20 或更新版本。
 
 - `bin\Mimi-mods.exe` 是启动器。它能读原版 U 盘整包和在线安装器写入的两个独立资源包。
 - `bin\Mimi-mods-Setup.exe` 是在线安装器。它内置刚编译的启动器和所有资源分卷的长度、名称与 SHA-256。
-- `bin\SHA256SUMS.txt` 列出安装器、启动器和分卷的摘要。
-- `.cache\www-4.11.1` 是可部署到 Vercel 的官网目录，包含互动预览、安装器、启动器备用下载、校验值和许可声明。`api/latest.mjs` 作为 Vercel 函数提供版本查询。大资源由 GitHub Releases 提供。
+- `bin\SHA256SUMS.txt` 列出安装器、启动器、分卷和三个 ZIP 的摘要。完整离线包只含后室，补丁不含分卷，单独的联机排查工具只生成本地文本。
+- `.cache\www-4.11.2.1` 是可部署到 Vercel 的官网目录，包含互动预览、安装器、启动器备用下载、校验值和许可声明。`api/latest.mjs` 作为 Vercel 函数提供版本查询。大资源由 GitHub Releases 提供。
 
 构建脚本需要 [ViGEm.NET](../THIRD_PARTY/ViGEm.NET.txt) 客户端和 Microsoft WebView2 SDK，默认还会嵌入 Nefarius 的官方 ViGEmBus 安装包。离线构建时给第一条命令追加 `-ClientPackage`、`-WebViewPackage` 和 `-DriverInstaller` 指向本地文件。启动器和安装器需要成对构建、发布。重新编译的 EXE 可能产生不同摘要，本地新编译的安装器不能假定旧发行版中的 EXE 与它匹配。
 
@@ -43,17 +45,23 @@ Copy-Item .\bin\LauncherTests.exe .\.cache\trial\LauncherTests.exe
 .\.cache\trial\LauncherTests.exe --pack-only --all-files
 ```
 
-安装器和启动器从 GitHub Releases 获取资源，遇到访问失败、下载过慢或校验失败时会尝试 `gh-proxy.com`、`ghproxy.net`、`fastgit.cc`、`github.ednovas.xyz` 和 `gh-proxy.org`。启动器本体也有官网备用下载地址。若已有离线文件，把同版启动器和所需分卷放到安装器旁的 `Mimi-mods-files` 目录即可复用。
+安装器和启动器先用所需分卷的开头一小段对 GitHub 和部分备用线路测速，优先从响应较快的线路下载。可用镜像包括 `gh-proxy.com`、`ghproxy.net`、`fastgit.cc`、`github.ednovas.xyz` 和 `gh-proxy.org`。启动器本体也有官网备用下载地址。若已有离线文件，把同版启动器和所需分卷放到安装器旁的 `Mimi-mods-files` 目录即可复用。
 
 第三方镜像会收到公开的下载地址和网络请求。镜像可用性随地区和网络而异。安装器按内置的摘要核对每个分卷，校验通过后才将临时文件改为正式文件名。如果中断，请保留 `.downloading` 文件。安装器在当前用户的本地应用数据目录保存最近的安装位置和选项，重新运行时会检查文件是否还在。
 
 ## 发布与更新提醒
 
-1. 同步修改程序与安装器的文件版本号、界面显示、官网版本号、`Downloader.cs` 的主程序地址和 `Stage-Release.ps1` 中的发布版本。构建完成后，用文件版本、字节数和 SHA-256 在 `known-launchers.txt` 追加当次发布的启动器。安装器只会把比自己旧的已知程序列为可升级对象。
-2. 运行上述测试并核对清单。向 GitHub 发布正式版 `v4.11.1`，附上 `Mimi-mods-Setup.exe`、`Mimi-mods.exe` 和 `SHA256SUMS.txt`，设为 Latest。32 个未变化的 `.bin` 分卷继续从 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 获取。请保留这个发行版和原附件。
-3. 将 `.cache\www-4.11.1` 部署到官网，保留 `vercel.json` 和 `api/latest.mjs`。根目录 `Mimi-mods.exe` 为 4.11 兼容地址，新主程序在 `v4.11.1/Mimi-mods.exe`。确认官网和 GitHub 的安装器摘要一致，且 `/api/latest` 和 `/update.json` 均指向正式版。可用 `.\bin\UpdateTests.exe --live` 从本机验证查询。
+1. 同步修改程序、安装器和排查工具的版本、下载地址、官网、离线说明、打包脚本和测试。构建后用文件版本、字节数和 SHA-256 在 `known-launchers.txt` 追加本次发布的启动器。安装器识别已知旧版和同版本较早的离线构建，跳过当前文件，保留无法识别的同名程序。
+2. 运行上述测试并核对清单。向 GitHub 发布正式版 `v4.11.2.1`，附上 `Mimi-mods-Setup.exe`、`Mimi-mods.exe`、三个 ZIP 和 `SHA256SUMS.txt`，设为 Latest。32 个未变化的 `.bin` 分卷继续从 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 获取。请保留这个发行版和原附件。
+3. 将 `.cache\www-4.11.2.1` 部署到官网，保留 `vercel.json` 和 `api` 下两个函数。根目录和 `v4.11.1/` 内的启动器分别留给旧安装器，新主程序在 `v4.11.2.1/Mimi-mods.exe`。确认官网和 GitHub 的安装器摘要一致，且 `/api/latest` 和 `/update.json` 均指向正式版。可用 `.\bin\UpdateTests.exe --live` 从本机验证查询。
 
-**以后发布新版时**，使用递增的数字标签（如 `v4.11.2`）并同步更新安装器文件版本。只提交代码、创建草稿或发行预览版不会触发正式版提醒。启动器先查 GitHub Latest，再尝试官网的只读接口和静态快照。只有点「下载更新」才从固定地址下载安装器。启动器会核对摘要、产品名和版本号，等待玩家再次确认才打开。请保持附件文件名和程序标识不变。
+**以后发布新版时**，使用递增的数字标签（如 `v4.11.2.2`）并同步更新安装器文件版本。只提交代码、创建草稿或发行预览版不会触发正式版提醒。启动器先查 GitHub Latest，再尝试官网的只读接口和静态快照。只有点「下载更新」才从固定地址下载安装器。启动器会核对摘要、产品名和版本号，等待玩家再次确认才打开。请保持附件文件名和程序标识不变。
+
+## 可选的文件加速
+
+官网直接提供安装器、启动器、小补丁和排查工具。完整离线包默认从 GitHub Releases 下载。资源地址 `/dist/v4.11/<分卷名>` 默认返回 204，安装器跳过未配置的线路，继续使用 GitHub 和镜像。函数仅接受指定的文件名，不代理任意网址。
+
+如已配置对象存储和 CDN，将 32 个原始分卷放在 `https://dl.pwpxx.top/releases/download/v4.11/`，完整离线包放在同域名的 `/releases/download/v4.11.2.1/`。先逐个核对 HTTPS、SHA-256、Range 断点续传响应和流量预算，再将 Vercel 环境变量 `MIMI_CDN_READY` 设为 `1` 并重新部署。函数只做 307 跳转，文件流量直接走下载域名。删除该变量并重新部署即可恢复默认路径。
 
 ## 界面与许可
 

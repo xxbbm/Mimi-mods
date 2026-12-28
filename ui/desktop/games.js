@@ -37,7 +37,7 @@ async function backPlan(remove=false){
  },{w:504,danger:remove})
 }
 async function refreshBack(){
- try{const state=await invoke('backScan');S.back.undo=state.undo;S.back.pending=state.pending;
+ try{const state=await invoke('backScan');S.back.undo=state.undo;S.back.pending=state.pending;S.back.scriptUpdate=state.scriptUpdate;
   if(topDialog()){const dlg=topDialog();const clean=dlg.options.cleanup;dlg.options.cleanup=()=>{clean?.();setTimeout(()=>renderHere('back'),0)}}else renderHere('back')
  }catch{}
 }

@@ -20,12 +20,12 @@ try {
     $list = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'pack-manifest.txt')).Trim()
     $manifest = $list + [char]10 + "app Mimi-mods.exe $($app.Length) $appHash" + [char]10
     [IO.File]::WriteAllText((Join-Path $app.Directory.FullName 'release.txt'),$manifest,[Text.Encoding]::ASCII)
-    # Embed only genuine, older release hashes. Custom and newer builds stay untouched.
+    # Embed only known release hashes, including the earlier offline build of this revision. Custom and newer builds stay untouched.
     $older = foreach ($entry in (Get-Content -LiteralPath 'installer\known-launchers.txt' -Encoding ASCII)) {
         if ($entry -cnotmatch '^(\d+\.\d+\.\d+\.\d+) ([1-9]\d*) ([0-9A-F]{64})$') {
             throw 'Invalid known launcher record'
         }
-        if ([version]$Matches[1] -lt [version]$app.VersionInfo.FileVersion) { $entry }
+        if ([version]$Matches[1] -le [version]$app.VersionInfo.FileVersion -and $Matches[3] -cne $appHash) { $entry }
     }
     [IO.File]::WriteAllText((Join-Path $app.Directory.FullName 'older.txt'),($older -join [char]10),[Text.Encoding]::ASCII)
     $common = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/utf8output',

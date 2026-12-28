@@ -1,0 +1,39 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {delivery} from '../site/api/delivery.mjs'
+
+const url='https://mimi.pwpxx.top/api/delivery?file='
+const volumes=readFileSync(new URL('../installer/pack-manifest.txt',import.meta.url),'utf8')
+  .trim().split(/\r?\n/).map(line=>line.split(' ')[1])
+test('all pinned volumes are opt-in 307 responses, without any content relay',()=>{
+  assert.equal(volumes.length,32)
+  for(const file of volumes) for(const method of ['GET','HEAD']) {
+    const req=new Request(url+file,{method,headers:{Range:'bytes=2467-'}})
+    const disabled=delivery(req,false)
+    assert.equal(disabled.status,204)
+    assert.equal(disabled.headers.get('Location'),null)
+    const response=delivery(req,true)
+    assert.equal(response.status,307)
+    assert.equal(response.headers.get('location'),'https://dl.pwpxx.top/releases/download/v4.11/'+file)
+    assert.equal(response.body,null)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+  }
+})
+test('offline ZIP uses GitHub until the matching object is ready',()=>{
+  const file='Mimi-mods-4.11.2.1-Backrooms-Offline.zip'
+  const req=new Request(url+file)
+  for(const enabled of [false,true]) {
+    const r=delivery(req,enabled)
+    assert.equal(r.status,307)
+    assert.equal(r.headers.get('Location'),(enabled?'https://dl.pwpxx.top':'https://github.com/xxbbm/Mimi-mods')+'/releases/download/v4.11.2.1/'+file)
+  }
+})
+test('only the release artifact allowlist can be requested',()=>{
+  for(const v of ['','https://example.org','..%2Fbackrooms-01.bin','l4d2-01.bin%0a','l4d2-29.bin','backrooms-05.bin','l4d2-00.bin','l4d2-10.bin&file=l4d2-02.bin','Mimi-mods.exe']) {
+    const r=delivery(new Request(url+v),true)
+    assert.equal(r.status,404)
+    assert.equal(r.headers.get('location'),null)
+  }
+  assert.equal(delivery(new Request(url+volumes[0],{method:'POST'}),true).status,405)
+})

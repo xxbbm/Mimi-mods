@@ -1,6 +1,7 @@
 -- Stabilized local rig. Never use a cached pawn or widget to identify the
 -- current world. ClientRestart and possession changes may occur mid-frame.
 local H=require("UEHelpers")
+local Gate = require("MimiTravel")
 local function log(s) print("[Gaia] "..s.."\n") end
 local function ok(a) return a and a:IsValid() end
 local function v(x,y,z) return {X=x,Y=y,Z=z} end
@@ -27,9 +28,9 @@ local function live(a)
  return ok(a) and not a:IsActorBeingDestroyed()
 end
 local function inWorld(a)
- if not live(a) then return false end
+ if not ok(a) then return false end
  local w=a:GetWorld()
- return ok(w) and w:GetAddress()==S.level
+ return ok(w) and w:GetAddress()==S.level and not a:IsActorBeingDestroyed()
 end
 -- Invalidate work before deferred callbacks can see a replacement world.
 local Life={epoch=0}
@@ -44,7 +45,7 @@ function Life.tag(o)
  return o:GetFName():ToString()
 end
 function Life.localPC()
- if Life.map or Life.loading or not S.controller then return end
+ if Life.map or Life.loading or Gate.busy() or not S.controller then return end
  local vp=H.GetGameViewportClient()
  if not ok(vp) then return end
  local w=vp:GetWorld()
@@ -2997,11 +2998,11 @@ do
  function Friend.clear(p)
   p.fire=nil
  end
- function Friend.peer(p,shooter,mode,gun,counter,age,phase,t)
+ function Friend.peer(p,shooter,mode,gun,counter,age,phase,t,ps)
   if mode~=1 or (phase~=Friend.marker and phase~=Friend.normal) or not shooter or not Friend.host()
     or not inWorld(shooter) or same(shooter,S.pawn) or not shooter:HasAuthority()
-    or not same(shooter.PlayerState,p.ps) or not same(p.ps.PawnPrivate,shooter)
-    or p.ps:GetAddress()~=p.ptr then Friend.clear(p) return end
+    or not same(shooter.PlayerState,ps) or not same(ps.PawnPrivate,shooter)
+    or ps:GetAddress()~=p.ptr then Friend.clear(p) return end
   local f=p.fire
   local id=shooter:GetAddress()
   if not f or f.epoch~=Friend.epoch or f.id~=id or f.tag~=Life.tag(shooter) or f.gun~=gun or f.world~=S.level or f.phase~=phase
@@ -3364,23 +3365,23 @@ local function latchKeys()
  S.LeftMouseButton=down("LeftMouseButton")
 end
 local function typing(refresh)
- local now=os.time()
- if not S.chat or refresh or now~=S.chatTime then
-  S.chatTime=now S.chat=FindAllOf("WB_RdYmCustonChat_C") or {}
- end
- local active=false
- for _,w in ipairs(S.chat) do
-  if ok(w) and (w:IsInViewport() or ok(w:GetParent())) then
+ if Gate.busy() then return true end
+ -- Never retain a widget pointer across GC or possession. Cache only the
+ -- answer for idle frames. Real input always gets a fresh focus check.
+ local now=os.clock()
+ if not refresh and S.chatTime and now-S.chatTime<.04 then return S.chat end
+ S.chatTime=now S.chat=false
+ for _,w in ipairs(FindAllOf("WB_RdYmCustonChat_C") or {}) do
+  local world=ok(w) and w:GetWorld()
+  if world and ok(world) and world:GetAddress()==S.level and (w:IsInViewport() or ok(w:GetParent())) then
    local owner=w:GetOwningPlayer()
    if not ok(owner) or owner:GetAddress()==S.controller then
-    active=true
     if w:HasKeyboardFocus() or w:HasFocusedDescendants() then
-     normalInput() S.pendingB=nil S.typing=true return true
+     normalInput() S.pendingB=nil S.typing=true S.chat=true return true
     end
    end
   end
  end
- if not active and S.chat[1] then S.chat={} end
  return false
 end
 -- Third-person presentation only. One context per peer, no controller or
@@ -3691,7 +3692,7 @@ do
   local self=false
   for j=1,#roster do
    local ps=roster[j]
-   if ok(ps) then
+    if inWorld(ps) and ps.bIsInactive~=true then
     local id=math.tointeger(ps.PlayerId)
     if id and id>=0 then
      if id==my then self=ps:GetAddress()==me:GetAddress()
@@ -3709,9 +3710,10 @@ do
   for id,ps in pairs(byId) do
    if not dup[id] then
     local p=members[id]
-    if p and p.ptr~=ps:GetAddress() then drop(p,true) p=nil end
-    if not p then p={ptr=ps:GetAddress(),rig={}} end
-    p.ps=ps
+    local name=Life.tag(ps)
+    if p and (p.ptr~=ps:GetAddress() or p.name~=name) then drop(p,true) p=nil end
+    if not p then p={ptr=ps:GetAddress(),name=name,rig={}} end
+    p.id=id
     list[id]=p
    end
   end
@@ -3732,11 +3734,24 @@ do
   end
  end
  local function alive(p)
-  if not inWorld(p.ps) or p.ps:GetAddress()~=p.ptr then return end
-  local pawn=p.ps.PawnPrivate
+  -- A peer can leave between two transport polls. Resolve the address
+  -- against the current roster before touching any player object.
+  local gs=S.world.GameState
+  local roster=ok(gs) and gs.PlayerArray
+  if not roster or #roster<2 or #roster>32 then return end
+  local ps
+  for i=1,#roster do
+   local row=roster[i]
+   if ok(row) and row:GetAddress()==p.ptr and row.PlayerId==p.id then
+    if ps then return end
+    ps=row
+   end
+  end
+   if not inWorld(ps) or ps.bIsInactive==true or Life.tag(ps)~=p.name then return end
+  local pawn=ps.PawnPrivate
   if not inWorld(pawn) or pawn:GetAddress()==S.id or Friend.dead(pawn) then return end
   if not pawn:IsA(StaticFindObject("/Script/Engine.Character")) then return end
-  return pawn
+  return pawn,ps
  end
  local function take(id,data,t)
   local p=members[id]
@@ -3766,7 +3781,10 @@ do
    p.pending=true
   end
   if paired and known and mode==1 and (phase==Friend.normal or phase==Friend.marker) then
-   if not guard(function() Friend.peer(p,alive(p),mode,gun,counter,age,phase,t) end) then Friend.clear(p) end
+   if not guard(function()
+    local pawn,ps=alive(p)
+    Friend.peer(p,pawn,mode,gun,counter,age,phase,t,ps)
+   end) then Friend.clear(p) end
   else Friend.clear(p) end
   p.lastCounter=counter p.state=st p.expires=t+2.4 p.retire=nil
  end
@@ -3855,10 +3873,8 @@ do
  end
  if enabled then
   -- Remote shots use a separate sound bus.
-  -- A lobby may have no character tick. Discover as the lobby loads and
-  -- again before travelling out of it. No worker thread touches Lua state.
+  -- A lobby may have no character tick. Discover after the load completes.
   local function onMap() pcall(Peer.discover) end
-  if RegisterLoadMapPreHook then pcall(RegisterLoadMapPreHook,onMap) end
   if RegisterLoadMapPostHook then pcall(RegisterLoadMapPostHook,onMap) end
  else log("peer transport unavailable, local mode") end
 end
@@ -3898,15 +3914,16 @@ function Friend.endSession()
  S.chain=0 S.lastKill=nil S.finisherAt=nil S.refresh=false
  log("session cleared")
 end
+Gate.onSwitch=function()
+ if Friend.frontend(Gate.map) then Friend.endSession()
+ else Life.bump() Life.map=true S.refresh=true end
+end
 do
  local function loaded()
-  if not S.level or not onGameThread(true) then return end
+  if Gate.waiting or not S.level or not onGameThread(true) then return end
   local vp=H.GetGameViewportClient()
-  local stat=H.GetGameplayStatics()
-  if not ok(vp) or not ok(stat) then return end
-  local pc=stat:GetPlayerController(vp,0)
-  if not live(pc) or not pc:IsLocalPlayerController() then return end
-  local w=pc:GetWorld()
+  if not ok(vp) then return end
+  local w=vp:GetWorld()
   if ok(w) and ok(w.PersistentLevel) and Friend.frontend(w:GetFullName():match("%.([^%.]+)$")) then
    Friend.endSession()
   end
@@ -3922,7 +3939,7 @@ do
   end)
   if installed and RegisterLoadMapPreHook then
    pcall(RegisterLoadMapPreHook,function()
-    Life.bump() Life.loading=os.clock()+5 S.refresh=true
+    Life.bump() Life.loading=true S.refresh=true
    end)
   end
  end
@@ -3977,24 +3994,16 @@ local function reuse(pawn)
 end
 local function tick()
  S.ready=false
- if Life.loading then
-  if os.clock()<Life.loading then return end
-  Life.loading=nil -- recover after a cancelled level load
- end
+ if Life.loading or Gate.busy() then return end
  if Life.map then
   if S.level then stop(true) end
   Life.map=nil
  end
  -- Resolve the local world from the viewport before touching a cached
  -- object. An old world can still pass IsValid during seamless travel.
- local viewport=H.GetGameViewportClient()
+ local pc,world=Gate.view(H,false,false)
+ if not pc then normalInput() return end
  local statics=H.GetGameplayStatics()
- if not ok(viewport) or not ok(statics) then normalInput() return end
- local pc=statics:GetPlayerController(viewport,0)
- if not live(pc) or (pc.IsLocalPlayerController and not pc:IsLocalPlayerController()) then normalInput() return end
- local world=pc:GetWorld()
- local vpWorld=viewport:GetWorld()
- if not ok(world) or not ok(vpWorld) or vpWorld:GetAddress()~=world:GetAddress() then normalInput() return end
  local persistent=world.PersistentLevel
  if not ok(persistent) then normalInput() return end
  local level,root,controller=world:GetAddress(),persistent:GetAddress(),pc:GetAddress()
@@ -4187,7 +4196,7 @@ local function tick()
   if S.bufferShot and clock>=S.bufferShot then
    pressed=true hold=true S.bufferShot=nil
   end
-  if (pressed or request or inspect) and not S.chat[1] and typing(true) then S.bufferShot=nil return end
+  if (pressed or request or inspect) and typing(true) then S.bufferShot=nil return end
   if request then reload() end
   if inspect and not S.reload and not S.scope then S.inspect=S.clock Audio.play("Inspect") log("inspect") end
   if hold and not S.bufferShot and S.ammo>0 and not S.reload and
@@ -4246,7 +4255,7 @@ local function runFrame()
  end
 end
 local function frame()
- if inside then return end
+ if inside or Gate.busy() then return end
  local now=os.clock()
  if now<backoff or not onGameThread(true) then return end
  if Life.front and now<Life.front and not S.refresh and not S.pendingB then return end
@@ -4275,11 +4284,13 @@ local function bindFrame()
  bound=true
  log("frame "..characterTick)
 end
+if RegisterLoadMapPostHook then pcall(RegisterLoadMapPostHook,function() guard(bindFrame) end) end
 RegisterHook("/Script/Engine.PlayerController:ClientRestart",function()
  if onGameThread(true) then
   Life.bump()
-  pcall(Peer.discover)
   S.refresh=true
+  if Gate.waiting then return end
+  if not Gate.busy() then pcall(Peer.discover) end
   guard(bindFrame)
  end
 end)
@@ -4287,7 +4298,7 @@ end)
 -- Never create UMG controls from queued input callbacks. A dormant world
 -- only needs a hook refresh, not a nested UI or world update.
 RegisterKeyBind(Key.B,function()
- if Life.loading or panelKey~="B" or S.inGuide or S.waitGuide then return end
+ if Gate.busy() or Life.loading or panelKey~="B" or S.inGuide or S.waitGuide then return end
  local now=os.time()
  if not Life.map then S.pendingB=now end
  if Life.ticket or now<(Life.wake or 0) or (not Life.map and S.heartbeat and now-S.heartbeat<2) then return end

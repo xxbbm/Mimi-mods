@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [switch]$Test,
     [switch]$DesktopTest,
@@ -77,6 +77,7 @@ try {
         }
     } finally { $archive.Dispose() }
     & .\ui\Build-Interface.ps1 -Target desktop
+    & .\resources\Build-Travel.ps1
 
     $references = @(
         '/r:System.Web.Extensions.dll','/r:System.Net.Http.dll','/r:System.Runtime.Serialization.dll',
@@ -100,7 +101,7 @@ try {
         '/resource:resources\styles.xaml,Styles', '/resource:resources\MMSJDY.ico,MMSJDY.AppIcon',
         '/resource:resources\l4d2.txt,L4D2.Hashes', '/resource:resources\starry.txt,Starry.Hashes',
         '/resource:resources\workshop.txt,Mods.Index',
-        "/resource:resources\MMSRestart.lua,$restart/Scripts/main.lua",
+        "/resource:.cache\travel\MMSRestart.lua,$restart/Scripts/main.lua",
         "/resource:.cache\enabled.txt,$restart/enabled.txt",
         '/resource:resources\MMSJDY-Night.ico,Night.ico',
         '/resource:resources\level-zero.jpg,LevelZero',
@@ -112,10 +113,13 @@ try {
         '/resource:resources\overlays\put.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put.png',
         '/resource:resources\overlays\put2.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put2.png',
         '/resource:resources\overlays\take.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/take.png',
-        '/resource:resources\overlays\ETBGuide.lua,Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua',
-        '/resource:resources\overlays\GaiaRifle.lua,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua',
+        '/resource:.cache\travel\ETBGuide.lua,Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua',
+        '/resource:.cache\travel\GaiaRifle.lua,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua',
+        '/resource:.cache\travel\MMSMusic.lua,Binaries/Win64/ue4ss/Mods/B通压了/Scripts/main.lua',
+        '/resource:.cache\travel\QuietChat.lua,Binaries/Win64/ue4ss/Mods/QuietChat/Scripts/main.lua',
+        '/resource:.cache\travel\FogNotice.lua,Binaries/Win64/ue4ss/Mods/FogNotice/Scripts/main.lua',
         '/resource:resources\overlays\confirm.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png',
-        '/resource:resources\overlays\MMSHost.lua,Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/main.lua',
+        '/resource:.cache\travel\MMSHost.lua,Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/main.lua',
         '/resource:.cache\enabled.txt,Binaries/Win64/ue4ss/Mods/MMSHost/enabled.txt'
     )
     if (!$WithoutDriver -and !$DriverInstaller) {

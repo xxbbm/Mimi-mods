@@ -92,6 +92,11 @@ internal static class LauncherTests
             {
                 "ETBGuide/Scripts/main.lua",
                 "GaiaRifle/Scripts/main.lua",
+                "B通压了/Scripts/main.lua",
+                "QuietChat/Scripts/main.lua",
+                "FogNotice/Scripts/main.lua",
+                "MMSRestart/Scripts/main.lua",
+                "MMSRestart/enabled.txt",
                 "GaiaRifle/Scripts/confirm.png",
                 "GaiaRifle/Scripts/put.png",
                 "GaiaRifle/Scripts/put2.png",

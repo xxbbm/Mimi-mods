@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9fafc">
   <title>Mimi-mods · 逃离后室模组启动器</title>
-  <meta name="description" content="下载 Mimi-mods 4.11.1 Windows 安装器。管理逃离后室模组、按键和手柄映射，求生之路 2 模组可单独选装。">
+  <meta name="description" content="下载 Mimi-mods 4.11.2.1 Windows 安装器。管理逃离后室模组、按键和手柄映射，求生之路 2 模组可单独选装。">
   <link rel="canonical" href="https://mimi.pwpxx.top/">
   <link rel="icon" href="/assets/MMSJDY.png">
   <link rel="preload" href="/assets/launcher.png" as="image">
@@ -31,7 +31,7 @@
       </a>
       <nav aria-label="网站导航">
         <a href="#guide">安装教程</a><a href="#faq">常见问题</a>
-        <a class="support" href="https://afdian.com/a/hook0/plan" target="_blank" rel="noopener noreferrer" title="在爱发电自愿支持作者">支持作者</a>
+        <a class="support" href="https://afdian.com/a/hook0" target="_blank" rel="noopener noreferrer" title="在爱发电自愿支持作者">支持作者</a>
         <a class="code" href="https://github.com/xxbbm/Mimi-mods" rel="noopener" target="_blank">GitHub <svg class="icon"><use href="#out"/></svg></a>
         <button type="button" class="theme" aria-label="切换至夜间模式" aria-pressed="false"><svg class="icon"><use href="#moon"/></svg></button>
       </nav>
@@ -41,7 +41,7 @@
     </svg>
     <main class="hero wrap">
       <div class="copy">
-        <div class="edition"><i></i> MIMI-MODS <span>4.11.1</span></div>
+        <div class="edition"><i></i> MIMI-MODS <span>4.11.2.1</span></div>
         <h1>逃离后室<br>模组启动器<b></b></h1>
         <p>选模组、改按键，设置手柄映射和按键宏。<br>安装前能看到改动，装完还能恢复上一步。</p>
         <div class="download-line">
@@ -50,7 +50,7 @@
             <svg class="dr-ring" width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><circle class="bg" cx="16" cy="16" r="13"/><circle class="fg" cx="16" cy="16" r="13"/></svg>
             <span class="dr-ok"><svg class="icon"><use href="#tick"/></svg></span>
           </a>
-          <a class="how" href="#guide">如何安装<svg class="icon"><use href="#chev"/></svg></a>
+          <a class="how" id="moreFiles" href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.1" aria-controls="downloads">更多下载<svg class="icon" aria-hidden="true"><use href="#chev"/></svg></a>
         </div>
         <div class="spec" id="system"><svg class="icon"><use href="#win"/></svg>Windows 10 / 11 · 64 位 <span></span> 仅供非商业使用</div>
         <div id="receipt" role="status"></div>
@@ -79,6 +79,32 @@
       </div>
     </main>
   </div>
+  <dialog id="downloads" aria-labelledby="filesTitle" aria-describedby="filesNote">
+    <div class="files-body">
+      <div class="files-top">
+        <div class="eyebrow"><i></i> MIMI-MODS　4.11.2.1</div>
+        <form method="dialog"><button type="submit" class="files-close" aria-label="关闭更多下载" autofocus><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+      </div>
+      <h2 id="filesTitle">更多下载</h2>
+      <p id="filesNote">只玩《逃离后室》？按你的情况选一个就好。</p>
+      <div class="file-options">
+        <a href="/api/delivery?file=Mimi-mods-4.11.2.1-Backrooms-Offline.zip" download="Mimi-mods-4.11.2.1-Backrooms-Offline.zip">
+          <span><strong>后室完整离线包</strong><small>含启动器和 12 项模组，全部解压后打开即可。</small></span>
+          <bdi>341 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+        </a>
+        <a href="/Mimi-mods-4.11.2.1-Backrooms-Patch.zip" download>
+          <span><strong>老用户更新补丁</strong><small>已有后室资源包？保留原来的 .pack 文件。</small></span>
+          <bdi>9.8 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+        </a>
+        <a href="/Mimi-mods-4.11.2.1-Report-Only.zip" download>
+          <span><strong>联机排查工具</strong><small>只在本机生成报错摘要。上面两个包都已包含。</small></span>
+          <bdi>94 KB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+        </a>
+      </div>
+      <p class="apply-note">更新后请退出游戏，在启动器里点一次「应用并更新」并确认，新的联机脚本才会生效。</p>
+      <div class="files-links"><a href="/SHA256SUMS.txt" target="_blank" rel="noopener">核对 SHA-256</a><a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.1" target="_blank" rel="noopener">GitHub 备用下载 <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
+    </div>
+  </dialog>
   <section class="guide" id="guide" aria-labelledby="guideTitle">
     <div class="wrap guide-grid">
       <div class="guide-text">
@@ -97,7 +123,7 @@
         </div>
       </div>
       <div class="guide-sample">
-        <img src="/assets/installer.png" loading="lazy" alt="安装器首次打开时的选游戏引导" id="stepImage" width="1036" height="1148">
+        <img src="/assets/installer.png" loading="lazy" alt="安装器默认只选后室，求生之路 2 可以单独勾选" id="stepImage" width="1036" height="1148">
       </div>
     </div>
   </section>
@@ -113,8 +139,12 @@
         <div>点左上角的 <bdi>MM</bdi> 打开设置。安装器里可以重看安装步骤，启动器里可以分别看「模组安装」「手柄映射」「按键宏」。每一步都由你点「下一步」继续。界面语言也在这里切换。</div>
       </details>
       <details name="help">
-        <summary>已装 4.11，要重新下载模组吗？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>不用。退出旧版启动器，运行本页的新版安装器，选原来的 <bdi>Mimi-mods</bdi> 文件夹，再点「更新启动器」。安装器会复用校验通过的模组包。若你改过主程序，安装器会保留原文件，请另选一个空文件夹安装。</div>
+        <summary>已经装过后室，怎么更新联机修复？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>退出游戏和旧启动器，运行新版安装器并选原来的 <bdi>Mimi-mods</bdi> 文件夹，点「更新启动器」。已校验的模组包会自动复用。用离线包的玩家也可下载<a href="/Mimi-mods-4.11.2.1-Backrooms-Patch.zip" download>老用户更新补丁</a>，按包内说明保留原资源。最后打开新版，核对勾选，点一次「应用并更新」并确认，游戏里的脚本才会更新。</div>
+      </details>
+      <details name="help">
+        <summary>加入多人游戏时还是闪退，怎么办？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>退出游戏，先保留当时的模组。打开离线包里的「联机排查」文件夹，或单独下载<a href="/Mimi-mods-4.11.2.1-Report-Only.zip" download>联机排查工具</a>。解压后双击「生成联机摘要.exe」，只在本机生成文本。检查内容后可以把摘要和出错步骤发给作者，请勿发送存档、账号或房间邀请码。</div>
       </details>
       <details name="help">
         <summary>以后怎么知道有新版？<svg class="icon"><use href="#chev"/></svg></summary>
@@ -126,7 +156,7 @@
       </details>
       <details name="help">
         <summary>GitHub 一直连不上，也可以安装吗？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>本页可以直接下载安装器。主程序也能从官网获取，模组包在 GitHub 连不上时会自动尝试 5 条镜像线路。若仍无法连接，可以把 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.1">4.11.1 主程序</a> <bdi>Mimi-mods.exe</bdi> 和 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11">4.11 资源分卷</a>放在安装器旁的 <bdi>Mimi-mods-files</bdi> 文件夹。后室需要 <bdi>backrooms-01.bin</bdi> 至 <bdi>backrooms-04.bin</bdi>，求生 2 另需 <bdi>l4d2-01.bin</bdi> 至 <bdi>l4d2-28.bin</bdi>。</div>
+        <div>本页直接提供安装器和主程序。安装器会自动测速，连接不顺时可切换到 5 条备用镜像线路。若仍无法连接，可以把 <a href="/v4.11.2.1/Mimi-mods.exe" download>4.11.2.1 主程序</a> <bdi>Mimi-mods.exe</bdi> 和 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11">4.11 资源分卷</a>放在安装器旁的 <bdi>Mimi-mods-files</bdi> 文件夹。后室需要 <bdi>backrooms-01.bin</bdi> 至 <bdi>backrooms-04.bin</bdi>，求生 2 另需 <bdi>l4d2-01.bin</bdi> 至 <bdi>l4d2-28.bin</bdi>。</div>
       </details>
       <details name="help">
         <summary>C 盘空间不够，怎么装到别的盘？<svg class="icon"><use href="#chev"/></svg></summary>
@@ -150,7 +180,7 @@
       </details>
       <details name="help">
         <summary>找不到安装器，或者打不开？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>在电脑浏览器里按 Ctrl + J 打开下载记录，找到 Mimi-mods-Setup.exe。如果没有下载记录，也可以<a href="https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/Mimi-mods-Setup.exe">从 GitHub 直接下载</a>。请使用 64 位 Windows 10 或 11，并确认已安装 .NET Framework 4.8。完整动效界面需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener" target="_blank">Microsoft Edge WebView2</a> 运行时。安装器未做代码签名，如遇系统提示，请先核对来源与下方的 SHA-256。<code id="hash">详见 GitHub 发布页</code></div>
+        <div>在电脑浏览器里按 Ctrl + J 打开下载记录，找到 Mimi-mods-Setup.exe。如果没有下载记录，也可以<a href="https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/Mimi-mods-Setup.exe">从 GitHub 直接下载</a>。请使用 64 位 Windows 10 或 11，并确认已安装 .NET Framework 4.8。完整动效界面需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener" target="_blank">Microsoft Edge WebView2</a> 运行时。安装器未做代码签名，如遇系统提示，请先核对来源与下方的 SHA-256。<code id="hash">详见 GitHub 发布页</code></div>
       </details>
     </div>
   </section>
@@ -158,7 +188,7 @@
     <div><a class="brand" href="#top"><img src="/assets/MMSJDY.png" alt="" width="32" height="32"><span>Mimi-mods</span></a>
       <span>界面与交互设计　<a href="https://afdian.com/a/hook0" target="_blank" rel="noopener noreferrer" title="作者的爱发电主页">米米世界大玉</a></span></div>
     <div>
-      <a class="support" href="https://afdian.com/a/hook0/plan" target="_blank" rel="noopener noreferrer" title="在爱发电自愿支持作者">支持作者</a>
+      <a class="support" href="https://afdian.com/a/hook0" target="_blank" rel="noopener noreferrer" title="在爱发电自愿支持作者">支持作者</a>
       <a href="/notices.txt" target="_blank" rel="noopener">第三方许可与署名</a><span>请勿商用</span></div>
   </footer>
 </body>

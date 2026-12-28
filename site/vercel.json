@@ -1,5 +1,16 @@
 {
+  "rewrites": [
+    { "source": "/dist/v4.11/:file", "destination": "/api/delivery?file=:file" }
+  ],
   "headers": [
+    {
+      "source": "/Mimi-mods-4.11.2.1-:name.zip",
+      "headers": [
+        { "key": "Content-Type", "value": "application/zip" },
+        { "key": "Content-Disposition", "value": "attachment" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
     {
       "source": "/Mimi-mods-Setup.exe",
       "headers": [

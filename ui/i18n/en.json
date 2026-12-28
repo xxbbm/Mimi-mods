@@ -66,6 +66,8 @@
   "请选择《逃离后室》的安装文件夹或 Steam 游戏库。": "Select the Escape the Backrooms installation folder or your Steam library.",
   "上次安装中断，请先恢复上一步。": "The last installation was interrupted. Restore your files first.",
   "已选模组与当前安装一致。": "Your selection matches the installed mods.",
+  "有联机修复待安装，请点「应用并更新」。": "Multiplayer fix available. Select “Apply changes”.",
+  "勾选未变。可点「应用并更新」核对文件。": "Select “Apply changes” to verify installed files.",
   "已选": "Selected",
   "未选": "Not selected",
   "已安装": "Installed",
@@ -696,7 +698,6 @@
   "下载求生之路 2 模组包？": "Download the Left 4 Dead 2 mod pack?",
   "求生之路 2　·　2.77 GB": "Left 4 Dead 2 · 2.77 GB",
   "含 93 项可选内容，支持暂停和继续。": "93 optional items. Pause and resume at any time.",
-  "保存在启动器所在文件夹。优先使用 GitHub，连接失败时自动切换镜像并校验文件。下载不会改动游戏。": "Saves beside the launcher. GitHub is tried first, then mirrors. Files are verified. Downloading does not change the game.",
   "开始下载": "Download",
   "还原稳定性补丁？": "Restore the original game files?",
   "安装 DXVK 和 L4N？": "Install DXVK and L4N?",
@@ -861,7 +862,6 @@
   "双击图标恢复窗口，右键点开托盘菜单。": "Double-click to restore or right-click for the tray menu.",
   "停用全部宏　F12": "Stop all macros · F12",
   "退出 Mimi-mods": "Quit Mimi-mods",
-  "连接 GitHub Releases": "Connect to GitHub Releases",
   "下载资源分卷": "Download parts",
   "校验资源分卷": "Verify parts",
   "合并模组包": "Assemble the mod pack",
@@ -940,5 +940,10 @@
   "同名安装器已存在，且校验不一致。请先将它移到其他位置。": "Another file with this name has a different checksum. Move it before trying again.",
   "安装器校验失败，请重新下载。": "Installer check failed. Download it again.",
   "安装器版本校验失败。请稍后再试。": "The installer version did not match. Try again later.",
-  "暂时无法下载通过校验的安装器。请稍后重试，现有版本可以继续使用。": "No verified installer was available. Try again later. This version will keep working."
+  "暂时无法下载通过校验的安装器。请稍后重试，现有版本可以继续使用。": "No verified installer was available. Try again later. This version will keep working.",
+  "保存在启动器所在文件夹。自动选择较快的下载线路，断线后可续传。下载完成后会校验文件。下载不会改动游戏。": "Saved next to the launcher. A fast download source is selected automatically. Downloads can resume after interruptions. Files are verified and your game is left unchanged.",
+  "正在比较下载速度…": "Checking download speeds…",
+  "官网": "Official site",
+  "官网 · 求生之路 2 模组": "Official site · Left 4 Dead 2 mods",
+  "GitHub · 求生之路 2 模组": "GitHub · Left 4 Dead 2 mods"
 }

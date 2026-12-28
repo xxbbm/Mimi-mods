@@ -43,9 +43,30 @@ internal static class DownloadTests
         Assert(Downloader.Prefixes.Length >= 6 && Downloader.Prefixes[0] == "", "direct route + five alternatives");
         Assert(Downloader.Prefixes.Skip(1).All(x => new Uri(x).Scheme == "https"), "non HTTPS mirror");
         Assert(Downloader.Prefixes.Distinct().Count() == Downloader.Prefixes.Length, "duplicate mirror");
-        Assert(Downloader.AppRelease.EndsWith("/v4.11.1/") && Downloader.Release.EndsWith("/v4.11/")
-            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.1/Mimi-mods.exe"
-            && Downloader.SiteAlias == "https://mimi-mods.vercel.app/v4.11.1/Mimi-mods.exe","component versions");
+        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.1/") && Downloader.Release.EndsWith("/v4.11/")
+            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.1/Mimi-mods.exe"
+            && Downloader.SitePack == "https://mimi.pwpxx.top/dist/v4.11/","component versions");
+        int sample=Downloader.SampleSize;
+        double fast=Downloader.Estimate(100663296,sample,1200,32);
+        double slow=Downloader.Estimate(100663296,sample,360,220);
+        Assert(Downloader.Pick(fast,slow)==0 && Downloader.Pick(slow,fast)==-1, "bandwidth over initial latency");
+        Assert(Downloader.Pick(double.PositiveInfinity,slow)==-1 &&
+               Downloader.Pick(fast,double.PositiveInfinity)==0 &&
+               Downloader.Pick(double.PositiveInfinity,double.PositiveInfinity)==0,"one or both probes blocked");
+        Assert(Downloader.RouteOrder(-1).SequenceEqual(new[]{-1,0,1,2,3,4,5,-1}),"website first");
+        Assert(Downloader.RouteOrder(0).SequenceEqual(new[]{0,-1,1,2,3,4,5,0}),"origin first");
+        Assert(Downloader.RouteOrder(3).SequenceEqual(new[]{3,0,-1,1,2,4,5,3}),"sticky fallback");
+        var ranked=Downloader.Rank(new[]{0,-1,1,5},new[]{slow,double.PositiveInfinity,fast,double.NaN});
+        Assert(ranked.SequenceEqual(new[]{1,0}),"ignore unavailable probes");
+        Assert(Downloader.Candidates(1,ranked,false).SequenceEqual(new[]{1,0,2,3,4,5,1}),"volume routes without CDN");
+        Assert(Downloader.Candidates(5,new[]{-1,5,1},false).SequenceEqual(new[]{5,-1,1,0,2,3,4,5}),"sticky source and enabled CDN");
+        Assert(Downloader.Candidates(0,new int[0],false).SequenceEqual(new[]{0,1,2,3,4,5,0}),"failed probes still try all mirrors");
+        Assert(Downloader.Candidates(-2,new[]{-2,0},true).Contains(-1) &&
+               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.1/Mimi-mods.exe","site alias fallback");
+        var canceled=new CancellationToken(true);
+        try { Downloader.Fastest("invalid","invalid",100663296,canceled); throw new Exception("expected cancellation"); }
+        catch(OperationCanceledException) { }
+        Console.WriteLine("PASS speed scoring, source order, unavailable routes and cancellation.");
         Console.WriteLine("Manifest, HTTPS fallback routes and component sizes verified.");
     }
 
@@ -73,7 +94,7 @@ internal static class DownloadTests
             }
             if (attempts == 2)
             {
-                Assert(url.StartsWith("https://gh-proxy.com/"), "a mirror must be attempted");
+                Assert(url.StartsWith(Downloader.SitePack), "the first-party host comes before mirrors");
                 return new MemoryStream(new byte[96 * 1024 * 1024]);
             }
             Assert(offset == 0, "a bad hash must restart at zero");
@@ -102,13 +123,14 @@ internal static class DownloadTests
         }
         int count = 0;
         var basic = new Downloader(target, false, progress, CancellationToken.None);
+        basic.TestPreferred = -1;
         basic.TestSource = (url, offset) =>
         {
             count++;
             var name = Path.GetFileName(url);
             Assert(!name.StartsWith("l4d2-") && name != "backrooms-01.bin", "unexpected download");
             if (count == 1)
-                Assert(name == "backrooms-02.bin" && offset == 65536, "resume byte range");
+                Assert(name == "backrooms-02.bin" && offset == 65536 && url.StartsWith(Downloader.SitePack), "resume on faster source");
             var path =
                 name == "Mimi-mods.exe"
                     ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name)
@@ -149,20 +171,20 @@ internal static class DownloadTests
         {
             if (url.EndsWith("backrooms-01.bin"))
             {
-                Assert(url.StartsWith(Downloader.Prefixes[sources] + Downloader.Release), "wrong source order");
-                if (++sources < Downloader.Prefixes.Length) throw new WebException("unavailable");
+                string prefix=sources==0?Downloader.Release:sources==1?Downloader.SitePack:Downloader.Prefixes[sources-1]+Downloader.Release;
+                Assert(url.StartsWith(prefix),"wrong source order");
+                if (++sources <= Downloader.Prefixes.Length) throw new WebException("unavailable");
             }
             if (url.EndsWith("Mimi-mods.exe"))
             {
                 if (url == Downloader.SiteApp) triedCustomDomain = true;
-                if (url != Downloader.SiteAlias) throw new WebException("exe blocked");
-                Assert(triedCustomDomain, "custom domain should precede Vercel alias");
+                if (!triedCustomDomain) throw new WebException("exe blocked");
                 return File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods.exe"));
             }
             return File.OpenRead(Path.Combine(payload, Path.GetFileName(url)));
         };
         emergency.Run(false);
-        Assert(sources == Downloader.Prefixes.Length && triedCustomDomain, "missing fallback");
+        Assert(sources == Downloader.Prefixes.Length+1 && triedCustomDomain, "missing fallback");
 
         var local = new Downloader(Path.Combine(target, "offline"), false, progress, CancellationToken.None);
         local.Offline = payload;
@@ -206,7 +228,7 @@ internal static class DownloadTests
         catch(IOException) { refused=true; }
         Assert(refused && count==1 && custom.SequenceEqual(File.ReadAllBytes(app)), "unknown build was overwritten");
         File.Copy(current,app,true);
-        Console.WriteLine("PASS 4.11 upgrade, one executable requested, changed binary preserved.");
+        Console.WriteLine("PASS old release upgrade, one executable requested, changed binary preserved.");
     }
 
     public static int Main(string[] args)

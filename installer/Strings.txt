@@ -19,7 +19,7 @@ Windows 10 / 11  ·  64 位|Windows 10 / 11  ·  64 位|Windows 10 / 11  ·  64-
 安装到|安裝到|Install to
 安装到 |安裝到 |Install to
 更改位置|更改位置|Change
-GitHub 优先 · 自动换源|GitHub 優先 · 自動換源|GitHub first · Auto fallback
+自动测速 · 择优下载|自動測速 · 擇優下載|Fastest source
 在桌面创建快捷方式|在桌面創建捷徑|Create a desktop shortcut
 打开安装文件夹|開啟安裝資料夾|Open installation folder
 仅供非商业使用   ·   许可与署名|僅供非商業使用   ·   授權與署名|Noncommercial use only   ·   Licenses & credits
@@ -77,7 +77,9 @@ Mimi-mods 安装提示|Mimi-mods 安裝提示|Mimi-mods setup
 正在检查离线文件 |正在檢查離線檔案 |Checking offline file
 本地写入校验未通过，请检查磁盘。|本地寫入校驗未通過，請檢查磁碟。|File verification failed. Check your disk.
 正在下载|正在下載|Downloading
-正在从官网下载启动器|正在從官網下載啟動器|Downloading launcher from the website
+正在比较下载速度…|正在比較下載速度…|Checking download speeds…
+官网 · |官網 · |Official site ·
+GitHub · |GitHub · |GitHub ·
 备用线路 |備用線路 |Mirror
 正在切换下载线路…|正在切換下載線路…|Trying another source…
 正在检查|正在檢查|Verifying
@@ -100,4 +102,4 @@ Mimi-mods 安装提示|Mimi-mods 安裝提示|Mimi-mods setup
 知道了|知道了|Got it
 许可与署名|授權與署名|Licenses & credits
 逃离后室|逃離後室|Escape the Backrooms
-求生之路 2|求生之路 2ᱨ㪐翹|Left 4 Dead 2
+求生之路 2|求生之路 2|Left 4 Dead 2

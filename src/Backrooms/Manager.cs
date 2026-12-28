@@ -81,6 +81,30 @@ internal sealed class Manager
         return hashSet;
     }
 
+    // Detection by marker alone does not mean that the game has this
+    // launcher's Lua fixes. Read only small scripts here. Preview still
+    // checks every file again and refuses to overwrite unknown edits.
+    internal bool NeedsScriptUpdate(HashSet<string> installed)
+    {
+        foreach (Asset part in Package.Files.Values)
+        {
+            if (part.Shared || part.Retired || !installed.Contains(part.Owner)
+                || !part.Rel.EndsWith("/Scripts/main.lua", StringComparison.OrdinalIgnoreCase))
+                continue;
+            try
+            {
+                string path = Target(part);
+                if (!File.Exists(path)) return true;
+                if (new FileInfo(path).Length > 2 * 1024 * 1024) continue;
+                string hash = Package.Finger(path);
+                if (hash != part.Hash && part.Known.Contains(hash)) return true;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return false;
+    }
+
     private string[] Journals(string state)
     {
         string path = Safe(".mmsjdy-mods-backups");

@@ -194,6 +194,18 @@ questions.forEach(row=>row.addEventListener('toggle',()=>{
   if (row.open) questions.forEach(other=>{if (other!==row)other.open=false})
 }))
 
+const files = one('#downloads')
+const moreFiles = one('#moreFiles')
+if (typeof files.showModal === 'function') {
+  moreFiles.setAttribute('aria-haspopup','dialog')
+  moreFiles.addEventListener('click',event=>{
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (!files.open) files.showModal()
+  })
+  files.addEventListener('click',event=>{if (event.target===files) files.close()})
+  files.addEventListener('close',()=>moreFiles.focus({preventScroll:true}))
+}
 const download = one('.dr')
 // Leave saving to the browser. This animation acknowledges the click only.
 download.addEventListener('click', () => {

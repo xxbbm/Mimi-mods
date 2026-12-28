@@ -30,7 +30,7 @@ internal sealed partial class Setup
         if(source.StartsWith("启动器和 12 款模组  ·  ",StringComparison.Ordinal))
             return L("启动器和 12 款模组")+source.Substring("启动器和 12 款模组".Length);
         foreach (var prefix in new[] { "正在检查已有的", "正在检查离线文件 ", "正在安装", "正在下载",
-                                        "正在检查", "已找到", "安装到 ", "备用线路 " })
+                                        "正在检查", "已找到", "安装到 ", "备用线路 ", "官网 · ", "GitHub · " })
             if (source.Length>prefix.Length && source.StartsWith(prefix,StringComparison.Ordinal))
             {
                 var suffix = source.Substring(prefix.Length);
@@ -39,7 +39,7 @@ internal sealed partial class Setup
                     int pos=suffix.IndexOf(" · ",StringComparison.Ordinal);
                     if(pos>=0) suffix=suffix.Substring(0,pos+3)+L(suffix.Substring(pos+3));
                 }
-                else if (!prefix.EndsWith(" ",StringComparison.Ordinal)) suffix=L(suffix);
+                else if (!prefix.EndsWith(" ",StringComparison.Ordinal) || prefix.EndsWith(" · ",StringComparison.Ordinal)) suffix=L(suffix);
                 return L(prefix).TrimEnd()+(language==2||prefix.EndsWith(" ",StringComparison.Ordinal)?" ":"")+suffix;
             }
         foreach(string template in new[] { "这里已有不同版本的 {0}。请换一个文件夹，或先把原文件移走。",

@@ -1,6 +1,6 @@
 function l4Download(then){
  const d=S.left;if(d.pack){then?.();return}
- const act=()=>job('下载求生之路 2 模组包',['连接 GitHub Releases','下载资源分卷','校验资源分卷','合并模组包'],()=>{
+ const act=()=>job('下载求生之路 2 模组包',['正在比较下载速度…','下载资源分卷','校验资源分卷','合并模组包'],()=>{
    d.pack=true;d.download=0;renderLGrid();toast('资源包已就绪，可以继续选模组。');then?.()
  },{label:'GitHub',right:'2.77 GB',from:d.download,duration:4950,
  pause:t=>{d.download=t;l4Footer();toast('进度已保留，点击「继续下载」可接着体验。')},

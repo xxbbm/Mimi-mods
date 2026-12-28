@@ -7,6 +7,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
+using System.Threading.Tasks;
 
 // Release names, sizes and SHA-256 digests are built into the installer.
 // Mirrors only receive public URLs. They cannot supply a different manifest.
@@ -18,9 +19,11 @@ internal sealed class Downloader
         "", "https://gh-proxy.com/", "https://ghproxy.net/",
         "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.1/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.1/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.1/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.1/Mimi-mods.exe";
+    // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
+    internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
     const string BaseName = "Mimi-4.11-backrooms.pack";
     const string OptionalName = "Mimi-4.11-l4d2.pack";
@@ -329,22 +332,166 @@ internal sealed class Downloader
         return true;
     }
 
+    // Probe once for volumes, and separately for the much smaller application. Samples
+    // are anonymous, bounded byte ranges. They are never used as file content.
+    internal const int SampleSize = 256 * 1024;
+
+    internal static double Estimate(long length, int bytes, double elapsed, double warm)
+    {
+        if(bytes<1 || elapsed<0 || warm<0 || length<bytes) return double.PositiveInfinity;
+        return elapsed + Math.Max(1,warm) * (length-bytes) / Math.Max(1,bytes-32768);
+    }
+
+    internal static int Pick(double github, double website)
+    {
+        return website < github ? -1 : 0;
+    }
+
+    static double Probe(string url, long length, CancellationToken cancel)
+    {
+        int requested = (int)Math.Min(length, length < 1048576 ? 65536 : SampleSize);
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            cancel.ThrowIfCancellationRequested();
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.1";
+            req.Timeout = 3950;
+            req.ReadWriteTimeout = 3950;
+            req.MaximumAutomaticRedirections = 6;
+            req.AutomaticDecompression = DecompressionMethods.None;
+            req.AddRange(0,requested-1);
+            req.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.BypassCache);
+            using(cancel.Register(req.Abort))
+            using(var response=(HttpWebResponse)req.GetResponse())
+            {
+                if(response.ResponseUri.Scheme!=Uri.UriSchemeHttps ||
+                   response.StatusCode!=HttpStatusCode.PartialContent ||
+                   response.Headers["Content-Range"]!="bytes 0-"+(requested-1)+"/"+length ||
+                   (response.ContentLength>=0 && response.ContentLength!=requested) ||
+                   (response.ContentType??"").StartsWith("text/",StringComparison.OrdinalIgnoreCase))
+                    return double.PositiveInfinity;
+                using(var stream=response.GetResponseStream())
+                {
+                    byte[] chunk=new byte[32768];
+                    int received=0; double first=0;
+                    while(received<requested)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        int n=stream.Read(chunk,0,Math.Min(chunk.Length,requested-received));
+                        if(n<=0)return double.PositiveInfinity;
+                        received+=n;
+                        if(first==0 && received>=32768)first=watch.Elapsed.TotalMilliseconds;
+                    }
+                    double elapsed=watch.Elapsed.TotalMilliseconds;
+                    return Estimate(length,received,elapsed,elapsed-first);
+                }
+            }
+        }
+        catch(WebException ex){if(ex.Response!=null)ex.Response.Dispose();}
+        catch(IOException){}
+        catch(OperationCanceledException){}
+        catch(ObjectDisposedException){}
+        catch(InvalidOperationException){}
+        return double.PositiveInfinity;
+    }
+
+    internal static int Fastest(string origin, string website, long length, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using(var stop=CancellationTokenSource.CreateLinkedTokenSource(token))
+        {
+            stop.CancelAfter(4200);
+            var cancel=stop.Token;
+            var first=Task.Run(()=>Probe(origin,length,cancel));
+            var second=Task.Run(()=>Probe(website,length,cancel));
+            try { Task.WaitAll(new Task[]{first,second},4300,cancel); }
+            catch(OperationCanceledException) { token.ThrowIfCancellationRequested(); }
+            finally { stop.Cancel(); }
+            token.ThrowIfCancellationRequested();
+            return Pick(first.Status==TaskStatus.RanToCompletion ? first.Result : double.PositiveInfinity,
+                        second.Status==TaskStatus.RanToCompletion ? second.Result : double.PositiveInfinity);
+        }
+    }
+
+    // Preserve the ordered list of responding sources if the fastest connection stalls.
+    // The CDN is opt-in. With no configured source the endpoint returns 204 and is skipped.
+    internal static int[] Rank(int[] candidates, double[] times)
+    {
+        return candidates.Select((route,index)=>new {route, elapsed=times[index]})
+            .Where(x=>x.elapsed>=0 && !double.IsInfinity(x.elapsed) && !double.IsNaN(x.elapsed))
+            .OrderBy(x=>x.elapsed).Select(x=>x.route).Distinct().ToArray();
+    }
+
+    internal static int[] Measure(Part part, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var candidates=part.Group=="app" ? new[]{0,-1,-2} : new[]{0,-1,1,5};
+        using(var stop=CancellationTokenSource.CreateLinkedTokenSource(token))
+        {
+            stop.CancelAfter(4200);
+            var cancel=stop.Token;
+            var tasks=candidates.Select(route=>Task.Run(()=>Probe(Source(route,part),part.Length,cancel))).ToArray();
+            try { Task.WaitAll(tasks,4300,cancel); }
+            catch(OperationCanceledException){ token.ThrowIfCancellationRequested(); }
+            finally { stop.Cancel(); }
+            token.ThrowIfCancellationRequested();
+            return Rank(candidates,tasks.Select(t=>t.Status==TaskStatus.RanToCompletion ?
+                t.Result : double.PositiveInfinity).ToArray());
+        }
+    }
+
+    bool measured, measuringApp;
+    int[] ranked = new int[0];
+
+    internal static string Source(int route, Part part)
+    {
+        if(route==-2 && part.Group=="app")return SiteAlias;
+        if(route==-1)return part.Group=="app" ? SiteApp : SitePack+part.Name;
+        return Prefixes[route]+(part.Group=="app" ? AppRelease : Release)+part.Name;
+    }
+
+    internal static int[] RouteOrder(int preferred)
+    {
+        return new[]{preferred,0,-1}.Concat(Enumerable.Range(1,Prefixes.Length-1)).Distinct()
+            .Concat(new[]{preferred}).ToArray();
+    }
+
+    internal static int[] Candidates(int current, int[] measuredOrder, bool application)
+    {
+        // 0 is GitHub, -1 is the project site and -2 is its direct Vercel alias.
+        var fallback=RouteOrder(current).Where(n=>application || (n!=-2 && (n!=-1 || measuredOrder.Contains(-1))));
+        if(application)fallback=fallback.Concat(new[]{-2});
+        return new[]{current}.Concat(measuredOrder).Concat(fallback).Distinct().Concat(new[]{current}).ToArray();
+    }
+
     void Fetch(Part part, FileStream output, long start, long saved, string title)
     {
         Exception last = null;
-        var routes = Enumerable.Range(0, Prefixes.Length).Select(i => (preferred + i) % Prefixes.Length).ToList();
-        if (part.Name == AppName) routes.InsertRange(1, new[] { -1, -2 });
-        routes.Add(preferred);
+        bool application=part.Group=="app";
+        if(!measured || application!=measuringApp)
+        {
+            report(finished+saved,total,"正在比较下载速度…");
+#if INSTALLER_TESTS
+            if(TestSource!=null)
+                ranked=new[]{TestPreferred,0,-1}.Distinct().ToArray();
+            else
+#endif
+                ranked=Measure(part,token);
+            preferred=ranked.FirstOrDefault();
+            measured=true;
+            measuringApp=application;
+        }
+        var routes = Candidates(preferred,ranked,application).ToList();
         bool slowRetry = true, canRetryPartial = true;
         for (int attempt = 0; attempt < routes.Count; attempt++)
         {
             token.ThrowIfCancellationRequested();
             int line = routes[attempt];
             long resumeOffset = saved;
-            string url = line == -1 ? SiteApp : line == -2 ? SiteAlias
-                : Prefixes[line] + (part.Name == AppName ? AppRelease : Release) + part.Name;
-            string status = line == 0 ? "正在下载" + title
-                : line < 0 ? "正在从官网下载启动器" : "备用线路 " + line + " · " + title;
+            string url = Source(line,part);
+            string status = line == 0 ? "GitHub · " + title
+                : line < 0 ? "官网 · " + title : "备用线路 " + line + " · " + title;
             report(finished + saved, total, attempt == 0 ? status : "正在切换下载线路…");
             try
             {
@@ -392,7 +539,7 @@ internal sealed class Downloader
                 report(finished + saved, total, "正在检查" + title);
                 if (Matches(output, start, part))
                 {
-                    if (line >= 0) preferred = line;
+                    preferred = line;
                     return;
                 }
                 saved = 0;
@@ -419,6 +566,7 @@ internal sealed class Downloader
 #if INSTALLER_TESTS
     // Simulate failed connections and damaged files without contacting live mirrors.
     internal Func<string, long, Stream> TestSource;
+    internal int TestPreferred;
 #endif
 
     Stream Open(string url, long size, ref long saved)
@@ -429,7 +577,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.1";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.1";
         req.Timeout = 8500;
         req.ReadWriteTimeout = 12500;
         req.MaximumAutomaticRedirections = 6;
@@ -441,8 +589,9 @@ internal sealed class Downloader
         try
         {
             response = (HttpWebResponse)req.GetResponse();
+            long responseOffset = saved;
             if (response.StatusCode == HttpStatusCode.OK)
-                saved = 0;
+                responseOffset = 0;
             else if (
                 response.StatusCode != HttpStatusCode.PartialContent
                 || response.Headers["Content-Range"] != "bytes " + saved + "-" + (size - 1) + "/" + size
@@ -451,11 +600,14 @@ internal sealed class Downloader
             if (
                 response.ResponseUri.Scheme != Uri.UriSchemeHttps
                 || (!String.IsNullOrEmpty(response.ContentEncoding) && !String.Equals(response.ContentEncoding, "identity", StringComparison.OrdinalIgnoreCase))
-                || (response.ContentLength >= 0 && response.ContentLength != size - saved)
+                || (response.ContentLength >= 0 && response.ContentLength != size - responseOffset)
                 || (response.ContentType ?? "").StartsWith("text/", StringComparison.OrdinalIgnoreCase)
             )
                 throw new WebException("服务器没有返回所需文件。");
-            return new ResponseStream(response, cancel);
+            // Preserve a partial download if a blocked source returns an HTML error with status 200.
+            var stream = new ResponseStream(response, cancel);
+            saved = responseOffset;
+            return stream;
         }
         catch (IOException e)
         {

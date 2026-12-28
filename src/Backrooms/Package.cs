@@ -146,7 +146,7 @@ internal static class Package
         using (Stream stream = Resource("Plan"))
         {
             Check(
-                Hash(stream) == "FA43FD7271300C836A7DD101D4CE12CA884397D4C2746867100E198AF13D19F3",
+                Hash(stream) == "9DB05AB893EB425810D6D88A9520AC3F79602B4A800433D834E0C99459A41814",
                 "清单校验失败。请重新获取安装器。"
             );
             stream.Position = 0L;
@@ -345,6 +345,9 @@ internal static class Package
         { "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/take.png", 125920L },
         { "Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua", 156089L },
         { "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua", 153348L },
+        { "Binaries/Win64/ue4ss/Mods/B通压了/Scripts/main.lua", 5055L },
+        { "Binaries/Win64/ue4ss/Mods/QuietChat/Scripts/main.lua", 6808L },
+        { "Binaries/Win64/ue4ss/Mods/FogNotice/Scripts/main.lua", 6261L },
     };
 
     private static bool UsesOverlay(Asset asset)

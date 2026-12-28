@@ -95,8 +95,8 @@ internal partial class Studio
         {
             // A controlled bridge simulates a future release, without network,
             // file writes, launching processes or stopping the test application.
-            await ExecuteScript("window.actualInvoke=invoke;window.requests=[];window.fixture={online:true,version:'4.11.2',ready:true,saved:false};invoke=async(a,d)=>{requests.push(a);if(a==='checkRelease')return fixture;if(a==='downloadRelease')return {version:d.value};throw Error(a)};environment.updates.check(false)");
-            await Check("!pick('#updateChip').hidden && pick('#updateChip').innerText.includes('4.11.2') && !topDialog() && requests.join()==='checkRelease'","background update check without automatic download");
+            await ExecuteScript("window.actualInvoke=invoke;window.requests=[];window.fixture={online:true,version:'4.11.3',ready:true,saved:false};invoke=async(a,d)=>{requests.push(a);if(a==='checkRelease')return fixture;if(a==='downloadRelease')return {version:d.value};throw Error(a)};environment.updates.check(false)");
+            await Check("!pick('#updateChip').hidden && pick('#updateChip').innerText.includes('4.11.3') && !topDialog() && requests.join()==='checkRelease'","background update check without automatic download");
             await Snapshot("update-badge");
             await ExecuteScript("pick('#updateChip').click()");
             await Check("topDialog().el.innerText.includes('下载更新') && requests.length===1","review before any download");
@@ -176,6 +176,13 @@ internal partial class Studio
                 await ExecuteScript("run('dismiss')");
                 Console.WriteLine("PASS controller and macro tours, independent skip/replay and preservation of uncommitted edits");
                 await Languages(preferences);
+                await ExecuteScript("window.beforeMpTest=structuredClone(S.back);setBack({dir:'D:/Games/EscapeTheBackrooms',installed:Array.from({length:12},(_,i)=>i),scriptUpdate:true,undo:true,pending:false});go('back',{force:true,instant:true})");
+                await Check("pick('#gamefoot .hint').innerText.includes('有联机修复待安装') && S.back.chosen.length===12 && !appBusy","pending multiplayer fix with identical selections");
+                await Snapshot("multiplayer-update");
+                await ExecuteScript("S.back.scriptUpdate=false;renderHere('back')");
+                await Check("pick('#gamefoot .hint').innerText.includes('核对文件') && S.back.chosen.length===12","clear multiplayer fix after applying");
+                await ExecuteScript("Object.assign(S.back,{scriptUpdate:false},window.beforeMpTest);delete window.beforeMpTest;renderHere('back')");
+                Console.WriteLine("PASS multiplayer update status appears and clears without changing selections");
                 for (int night=0;night<=1;night++)
                 {
                     if (night==1)

@@ -1,6 +1,12 @@
 [CmdletBinding()]
-param([string]$PreviousLauncher)
+param([string]$PreviousLauncher,[string]$PreviousUpdate)
 $ErrorActionPreference='Stop'
+if ($PreviousUpdate) {
+    $PreviousUpdate=(Resolve-Path -LiteralPath $PreviousUpdate).Path
+    if ((Get-FileHash -LiteralPath $PreviousUpdate -Algorithm SHA256).Hash -cne '2F595310FCDC5A052CAE0AF909DABE9121AF4A3849363577CD051C0C0C72DA67') {
+        throw 'Expected the original Mimi-mods 4.11.1 executable.'
+    }
+}
 if ($PreviousLauncher) {
     $PreviousLauncher=(Resolve-Path -LiteralPath $PreviousLauncher).Path
     if ((Get-FileHash $PreviousLauncher -Algorithm SHA256).Hash -cne 'EDC51E4CF709F06708D9718F82BBF69E1167DB9470E3D33C59A2EC0561E86835') {
@@ -11,6 +17,10 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $setup=Get-Item -LiteralPath bin\Mimi-mods-Setup.exe
     $app=Get-Item -LiteralPath bin\Mimi-mods.exe
+    $version='4.11.2.1'
+    if ($setup.VersionInfo.FileVersion -ne $version -or $app.VersionInfo.FileVersion -ne $version) {
+        throw 'Unexpected product version.'
+    }
     $list=Get-Content -LiteralPath bin\release.txt -Encoding ASCII
     $appDigest=(Get-FileHash -LiteralPath $app.FullName -Algorithm SHA256).Hash
     if (($list[-1] -cne "app Mimi-mods.exe $($app.Length) $appDigest") -or ($app.LastWriteTimeUtc -gt $setup.LastWriteTimeUtc)) {
@@ -21,18 +31,24 @@ try {
         $fields=$line.Split(' ')
         $sums+="$($fields[3])  $($fields[1])"
     }
+    $zips=foreach($kind in 'Backrooms-Offline','Backrooms-Patch','Report-Only'){
+        $zip=Get-Item -LiteralPath "bin\Mimi-mods-$version-$kind.zip"
+        if ($zip.LastWriteTimeUtc -lt $app.LastWriteTimeUtc) { throw 'Run Build-Offline.ps1 again.' }
+        $sums+="$((Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash)  $($zip.Name)"
+        $zip
+    }
     $hashes=Join-Path $app.Directory.FullName 'SHA256SUMS.txt'
     [IO.File]::WriteAllText($hashes,($sums -join [char]10)+[char]10,[Text.Encoding]::ASCII)
-    $web=Join-Path (Get-Location).Path '.cache\www-4.11.1'
+    $web=Join-Path (Get-Location).Path ".cache\www-$version"
     New-Item -ItemType Directory -Path (Join-Path $web 'assets') -Force | Out-Null
     foreach($file in 'index.html','style.css','site.js','vercel.json'){
         Copy-Item -LiteralPath (Join-Path 'site' $file) -Destination $web -Force
     }
     $api=New-Item -ItemType Directory -Path (Join-Path $web 'api') -Force
-    Copy-Item -LiteralPath 'site\api\latest.mjs' -Destination $api.FullName -Force
+    Copy-Item -LiteralPath 'site\api\latest.mjs','site\api\delivery.mjs' -Destination $api.FullName -Force
     # The installer only accepts release metadata from GitHub or our two HTTPS hosts.
     # A static snapshot is useful if both live version checks are temporarily unavailable.
-    $snapshot=[ordered]@{tag_name='v4.11.1';draft=$false;prerelease=$false;assets=@(
+    $snapshot=[ordered]@{tag_name="v$version";draft=$false;prerelease=$false;assets=@(
         [ordered]@{name=$setup.Name;state='uploaded';size=$setup.Length;digest='sha256:' + $sums[0].Substring(0,64).ToLowerInvariant()}
     )} | ConvertTo-Json -Depth 5 -Compress
     [IO.File]::WriteAllText((Join-Path $web 'update.json'),$snapshot,[Text.UTF8Encoding]::new($false))
@@ -42,10 +58,16 @@ try {
         Copy-Item -LiteralPath "site\assets\$file.png" -Destination (Join-Path $web 'assets') -Force
     }
     Copy-Item -LiteralPath $setup.FullName,$hashes -Destination $web -Force
-    $versioned=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.1') -Force
+    # Large offline downloads are handed off to the configured release host.
+    Copy-Item -LiteralPath $zips[1].FullName,$zips[2].FullName -Destination $web -Force
+    $versioned=New-Item -ItemType Directory -Path (Join-Path $web "v$version") -Force
     Copy-Item -LiteralPath $app.FullName -Destination $versioned.FullName -Force
     # The original installer pins this unversioned URL to the 4.11 launcher.
     if($PreviousLauncher){ Copy-Item -LiteralPath $PreviousLauncher -Destination (Join-Path $web 'Mimi-mods.exe') -Force }
+    if($PreviousUpdate){
+        $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.1') -Force
+        Copy-Item -LiteralPath $PreviousUpdate -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
+    }
     $notices=foreach($file in 'LICENSE','LICENSES\Core-MIT.txt','THIRD_PARTY\DawnUI.md','THIRD_PARTY\UiverseGalaxy.txt','THIRD_PARTY\ViGEm.NET.txt','THIRD_PARTY\WebView2-LICENSE.txt','THIRD_PARTY\WebView2-NOTICE.txt','THIRD_PARTY\ViGEmBus.txt'){
         [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
     }

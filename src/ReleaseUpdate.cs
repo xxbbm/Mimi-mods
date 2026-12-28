@@ -126,7 +126,7 @@ internal sealed class ReleaseUpdate
                 deadline.Token.ThrowIfCancellationRequested();
                 var request=(HttpWebRequest)WebRequest.Create(uri);
                 request.AllowAutoRedirect=false;
-                request.UserAgent="Mimi-mods/"+Current.ToString(3);
+                request.UserAgent="Mimi-mods/"+Current.ToString();
                 request.Accept=metadata?"application/json":"application/octet-stream";
                 request.Timeout=metadata ? 7800:10500;
                 request.ReadWriteTimeout=request.Timeout;
@@ -200,10 +200,12 @@ internal sealed class ReleaseUpdate
     internal string Download(string folder,Action<int> progress,CancellationToken token)
     {
         if(!Newer)throw new InvalidOperationException();
-        return Save(folder,url=>Read(url,size>0?size:MaxBytes,progress,token),token);
+        bool siteFirst=size>0 && !File.Exists(Path.Combine(folder,FileName)) &&
+            Downloader.Fastest(Origin,Site+Installer,size,token)==-1;
+        return Save(folder,url=>Read(url,size>0?size:MaxBytes,progress,token),token,siteFirst);
     }
 
-    internal string Save(string folder,Func<string,byte[]> read,CancellationToken token)
+    internal string Save(string folder,Func<string,byte[]> read,CancellationToken token,bool siteFirst=false)
     {
         if(!Ready)throw new InvalidOperationException();
         token.ThrowIfCancellationRequested();
@@ -213,7 +215,9 @@ internal sealed class ReleaseUpdate
             if(Matches(final))return final;
             throw new IOException("同名安装器已存在，且校验不一致。请先将它移到其他位置。");
         }
-        foreach(string url in Routes())
+        var routes=Routes().ToArray();
+        if(siteFirst){routes[0]=Site+Installer;routes[1]=Origin;}
+        foreach(string url in routes)
         {
             token.ThrowIfCancellationRequested();
             byte[] bytes;
