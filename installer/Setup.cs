@@ -20,10 +20,10 @@ using Shape = System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("Mimi-mods 在线安装器")]
 [assembly: AssemblyProduct("Mimi-mods")]
-[assembly: AssemblyFileVersion("4.11.0.0")]
-[assembly: AssemblyVersion("4.11.0.0")]
+[assembly: AssemblyFileVersion("4.11.1.0")]
+[assembly: AssemblyVersion("4.11.1.0")]
 
-internal sealed class Setup
+internal sealed partial class Setup
 {
     internal readonly Window window;
     string folder = InstallLocation.Suggest(false, null);
@@ -95,8 +95,12 @@ internal sealed class Setup
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
     }
 
-    internal Setup()
+    internal Setup() : this(InterfacePreferences.Profile, null) { }
+
+    internal Setup(string profile, string locationFile)
     {
+        preferences = new InterfacePreferences(profile);
+        if (locationFile != null) lastFolderFile = locationFile;
         using (var markup = Open("Window"))
             window = (Window)XamlReader.Load(markup);
         var desk = SystemParameters.WorkArea;
@@ -154,9 +158,10 @@ internal sealed class Setup
             UpdateOption(true);
         };
         window.Closing += Closing;
-        Label("BaseSize").Text = "启动器和 12 款模组  ·  " + Size(Downloader.Total(false));
+        SetLabel("BaseSize", "启动器和 12 款模组  ·  " + Size(Downloader.Total(false)));
         RestoreLocation();
         UpdatePath();
+        InitializeGuide();
     }
 
     bool night, changing;
@@ -185,7 +190,9 @@ internal sealed class Setup
     {
         if (changing) return;
         night=!night;
-        if (!SystemParameters.ClientAreaAnimation) { ApplyTheme(night); return; }
+        preferences.Set("setupNight", night?"on":"off");
+        RefreshToggles(true);
+        if (!AnimateUI) { ApplyTheme(night); return; }
         var page=Find<Grid>("Surface");
         var layer=Find<Image>("TransitionLayer");
         try
@@ -197,7 +204,7 @@ internal sealed class Setup
             frame.Render(page);
             frame.Freeze();
             ApplyTheme(false);
-            var center=Button("Theme").TranslatePoint(new Point(17,17),page);
+            var center=Button(PanelOpen?"NightSwitch":"Theme").TranslatePoint(new Point(17,17),page);
             var clip=new EllipseGeometry(center,1,1);
             layer.Source=frame;
             layer.Clip=clip;
@@ -295,32 +302,35 @@ internal sealed class Setup
             Label("Folder").Text = folder;
             Label("Folder").ToolTip = folder;
         }
-        Label("ExtraSize").Text = on ? "已选择，额外下载 2.77 GB" : "额外下载 2.77 GB，也可以以后再装";
-        Label("Subtitle").Text = on ? "将安装两个游戏的模组。" : "后室已选好，可以直接开始安装。";
+        SetLabel("ExtraSize", on ? "已选择，额外下载 2.77 GB" : "额外下载 2.77 GB，也可以以后再装");
+        SetLabel("Subtitle", on ? "将安装两个游戏的模组。" : "后室已选好，可以直接开始安装。");
         bool baseInstalled = File.Exists(Path.Combine(folder, "Mimi-4.11-backrooms.pack"));
         bool appInstalled = File.Exists(Path.Combine(folder, "Mimi-mods.exe"));
         bool extraInstalled = File.Exists(Path.Combine(folder, "Mimi-4.11-l4d2.pack"));
+        bool updating = appInstalled && Downloader.CanUpdate(folder);
         bool resume =
             File.Exists(Path.Combine(folder, "Mimi-4.11-backrooms.pack.downloading"))
             || File.Exists(Path.Combine(folder, "Mimi-mods.exe.downloading"))
             || on && File.Exists(Path.Combine(folder, "Mimi-4.11-l4d2.pack.downloading"));
         long bytes =
             (baseInstalled ? 0L : 333161614L)
-            + (appInstalled ? 0L : Downloader.Total(false) - 333161614L)
+            + (appInstalled && !updating ? 0L : Downloader.Total(false) - 333161614L)
             + (on && !extraInstalled ? 2769116270L : 0L);
         if (extraInstalled)
-            Label("ExtraSize").Text = "已下载，可在启动器里选择模组";
-        Label("Action").Text =
-            resume ? "继续安装"
+            SetLabel("ExtraSize", "已下载，可在启动器里选择模组");
+        SetLabel("Action", resume ? "继续安装"
+            : updating ? "更新启动器"
             : bytes == 0 ? "检查已安装的文件"
-            : "开始安装";
+            : "开始安装");
         Label("Total").Text = bytes == 0 || resume ? "" : Size(bytes);
         if (resume)
-            Label("Subtitle").Text = "已找到上次的进度，可以接着下载。";
+            SetLabel("Subtitle", "已找到上次的进度，可以接着下载。");
+        else if (updating && baseInstalled && (!on || extraInstalled))
+            SetLabel("Subtitle", "将保留已有模组包，只更新启动器。");
         else if (baseInstalled)
-            Label("Subtitle").Text = "已找到后室资源，检查通过后会直接使用。";
+            SetLabel("Subtitle", "已找到后室资源，检查通过后会直接使用。");
         if (automatic && !resume && !baseInstalled && InstallLocation.OnSystemDrive(folder))
-            Label("Subtitle").Text = "其他盘空间不足或不可用，可以更改位置。";
+            SetLabel("Subtitle", "其他盘空间不足或不可用，可以更改位置。");
         Find<Border>("Switch").Background = Brush(on ? (night ? "#588CF0" : "#17191F") : (night ? "#484F5A" : "#C7CCD5"));
         var knob = Find<Border>("Knob");
         double from = Canvas.GetLeft(knob),
@@ -330,7 +340,7 @@ internal sealed class Setup
         knob.BeginAnimation(FrameworkElement.WidthProperty, null);
         Canvas.SetLeft(knob, to);
         knob.Width = 19;
-        if (!animate || !SystemParameters.ClientAreaAnimation)
+        if (!animate || !AnimateUI)
             return;
         var leftFrames = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         var widthFrames = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
@@ -353,7 +363,7 @@ internal sealed class Setup
     {
         using (var dialog = new Forms.FolderBrowserDialog())
         {
-            dialog.Description = "选择要安装到的磁盘或文件夹。安装器会自动新建 Mimi-mods 文件夹。";
+            dialog.Description = L("选择要安装到的磁盘或文件夹。安装器会自动新建 Mimi-mods 文件夹。");
             dialog.SelectedPath = Directory.Exists(folder) ? folder : Path.GetDirectoryName(folder);
             dialog.ShowNewFolderButton = true;
             if (dialog.ShowDialog() != Forms.DialogResult.OK)
@@ -372,7 +382,7 @@ internal sealed class Setup
             string other = InstallLocation.Suggest(Extra.IsChecked == true, folder);
             if (!InstallLocation.OnSystemDrive(other) && !InstallLocation.Prepare(other))
             {
-                MessageBox.Show(window, "无法写入这个位置，请点「更改位置」选择其他文件夹。", "请选择安装位置");
+                MessageBox.Show(window, L("无法写入这个位置，请点「更改位置」选择其他文件夹。"), L("请选择安装位置"));
                 return false;
             }
             folder = other;
@@ -382,8 +392,8 @@ internal sealed class Setup
         {
             if (MessageBox.Show(
                 window,
-                "将安装到 " + folder + "。\n\n如果想换盘，请点「否」，再点「更改位置」。要继续吗？",
-                "确认使用系统盘",
+                String.Format(L("将安装到 {0}。\n\n如果想换盘，请点「否」，再点「更改位置」。要继续吗？"),folder),
+                L("确认使用系统盘"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -399,7 +409,7 @@ internal sealed class Setup
         var dialog = new Window
         {
             Owner = window,
-            Title = "Mimi-mods · 许可与署名",
+            Title = L("Mimi-mods · 许可与署名"),
             Width = Math.Min(580, SystemParameters.WorkArea.Width),
             Height = Math.Min(525, SystemParameters.WorkArea.Height),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -442,8 +452,8 @@ internal sealed class Setup
         if (
             MessageBox.Show(
                 window,
-                "可以保留当前进度，下次打开安装器选择同一位置就能继续。",
-                "暂停并退出安装？",
+                L("可以保留当前进度，下次打开安装器选择同一位置就能继续。"),
+                L("暂停并退出安装？"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question,
                 MessageBoxResult.No
@@ -463,7 +473,7 @@ internal sealed class Setup
     void Cancel()
     {
         Button("Go").IsEnabled = false;
-        Label("Action").Text = "正在暂停…";
+        SetLabel("Action", "正在暂停…");
         stop.Cancel();
     }
 
@@ -472,14 +482,14 @@ internal sealed class Setup
         if (stop == null || stop.IsCancellationRequested)
             return;
         double ratio = Math.Max(0, Math.Min(1, (double)downloaded / total));
-        Label("Status").Text = text;
+        SetLabel("Status", text);
         Label("Number").Text = (int)(ratio * 100) + "%";
-        Label("Details").Text = Size(downloaded) + " / " + Size(total);
+        SetLabel("Details", Size(downloaded) + " / " + Size(total));
         var fill = Find<Border>("Fill");
         double width = 430 * ratio;
         double start = fill.ActualWidth;
         fill.Width = width;
-        if (SystemParameters.ClientAreaAnimation)
+        if (AnimateUI)
             fill.BeginAnimation(
                 FrameworkElement.WidthProperty,
                 new DoubleAnimation(start, width, TimeSpan.FromMilliseconds(130))
@@ -496,15 +506,15 @@ internal sealed class Setup
         Button("Go").IsDefault = !running;
         var strip = Find<Border>("Flow");
         var offset = (TranslateTransform)strip.RenderTransform;
-        bool showFlow = running && SystemParameters.ClientAreaAnimation;
+        bool showFlow = running && AnimateUI;
         strip.Visibility = showFlow ? Visibility.Visible : Visibility.Collapsed;
         offset.BeginAnimation(TranslateTransform.XProperty, showFlow
             ? new DoubleAnimation(0, 24, TimeSpan.FromSeconds(.82)) { RepeatBehavior = RepeatBehavior.Forever }
             : null);
-        Label("Title").Text = running ? "正在安装" : "继续安装";
+        SetLabel("Title", running ? "正在安装" : "继续安装");
         Label("Subtitle").ToolTip = folder;
-        Label("Subtitle").Text = running ? "安装到 " + folder : "选择上次的安装位置就能接着下载。";
-        Label("Action").Text = running ? "暂停安装" : "继续安装";
+        SetLabel("Subtitle", running ? "安装到 " + folder : "选择上次的安装位置就能接着下载。");
+        SetLabel("Action", running ? "暂停安装" : "继续安装");
         Label("Subtitle").MaxWidth = 388;
     }
 
@@ -561,18 +571,17 @@ internal sealed class Setup
         }
         Button("Go").IsDefault = true;
         Button("Go").IsEnabled = true;
-        Label("Title").Text = "安装完成";
-        Label("Subtitle").Text = "打开启动器，选择想用的模组。";
-        Label("Action").Text = "打开 Mimi-mods";
+        SetLabel("Title", "安装完成");
+        SetLabel("Subtitle", "打开启动器，选择想用的模组。");
+        SetLabel("Action", "打开 Mimi-mods");
         Find<Shape>("Glyph").Data = Geometry.Parse("M4,1 L16,9 L4,17 Z");
         Find<Shape>("Glyph").SetResourceReference(Shape.FillProperty, "PrimaryText");
         Label("Number").Text = "✓";
         Label("Number").SetResourceReference(TextBlock.ForegroundProperty, "Pos");
-        Label("Status").Text = Extra.IsChecked == true ? "后室和求生之路 2 已准备好" : "后室模组已准备好";
-        Label("Details").Text =
-            shortcutSaved ? "以后可以从桌面打开 Mimi-mods。"
+        SetLabel("Status", Extra.IsChecked == true ? "后室和求生之路 2 已准备好" : "后室模组已准备好");
+        SetLabel("Details", shortcutSaved ? "以后可以从桌面打开 Mimi-mods。"
             : Find<CheckBox>("Shortcut").IsChecked == true ? "桌面快捷方式未创建，可以从安装文件夹打开。"
-            : "从安装文件夹打开 Mimi-mods.exe 即可。";
+            : "从安装文件夹打开 Mimi-mods.exe 即可。");
         ((TranslateTransform)Find<Border>("Flow").RenderTransform).BeginAnimation(
             TranslateTransform.XProperty, null);
         Find<Border>("Track").Visibility = Visibility.Collapsed;
@@ -587,12 +596,13 @@ internal sealed class Setup
         }
         catch (Exception)
         {
-            MessageBox.Show(window, folder, "安装位置");
+            MessageBox.Show(window, folder, L("安装位置"));
         }
     }
 
     async void Primary()
     {
+        if (PanelOpen) return;
         if (done)
         {
             try
@@ -608,7 +618,7 @@ internal sealed class Setup
             }
             catch (Exception)
             {
-                MessageBox.Show(window, "请在安装文件夹中打开 Mimi-mods.exe。", "启动器暂时无法打开");
+                MessageBox.Show(window, L("请在安装文件夹中打开 Mimi-mods.exe。"), L("启动器暂时无法打开"));
             }
             return;
         }
@@ -674,9 +684,9 @@ internal sealed class Setup
         UpdateOption(false);
         if (error != null)
         {
-            Label("Title").Text = "安装未完成";
-            Label("Action").Text = "重新尝试";
-            MessageBox.Show(window, error, "Mimi-mods 安装提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            SetLabel("Title", "安装未完成");
+            SetLabel("Action", "重新尝试");
+            MessageBox.Show(window, L(error), L("Mimi-mods 安装提示"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 

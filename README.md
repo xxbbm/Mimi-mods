@@ -1,10 +1,10 @@
 # Mimi-mods · 逃离后室与求生之路 2 模组管理器
 
-> **请勿商用。** 含新版界面的 Mimi-mods 4.11 仅供非商业使用。可按[非商业许可](LICENSE)学习、修改和分享。分发时请保留署名和许可声明。此前按 MIT 发布的代码及第三方组件的许可见[下方说明](#源码来源与许可)。
+> **请勿商用。** 含新版界面的 Mimi-mods 仅供非商业使用。可按[非商业许可](LICENSE)学习、修改和分享。分发时请保留署名和许可声明。此前按 MIT 发布的代码及第三方组件的许可见[下方说明](#源码来源与许可)。
 
-[**下载 Windows 安装器**](https://mimi-mods.vercel.app/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi-mods.vercel.app/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)
+[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.1)　·　[备用官网](https://mimi-mods.vercel.app/)
 
-在一个 Windows 窗口里管理《逃离后室》和《求生之路 2》的模组、按键、手柄和按键宏。可以在[官网](https://mimi-mods.vercel.app/)直接点选卡片、打开工具、切换配色。网页体验不会修改本机游戏文件。
+在一个 Windows 窗口里管理《逃离后室》和《求生之路 2》的模组、按键、手柄和按键宏。可以在[官网](https://mimi.pwpxx.top/)直接点选卡片、打开工具、切换配色。网页体验不会修改本机游戏文件。
 
 ## 下载安装
 
@@ -14,13 +14,18 @@
 
 **后面再装求生也可以。** 在启动器里点「求生 2」→「下载模组包」，确认后即可补装。也可以重新打开安装器，选择原目录再勾选。
 
-安装器和启动器补装功能优先使用 GitHub Releases。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/SHA256SUMS.txt)。
+安装器和启动器补装功能优先使用 GitHub Releases。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/SHA256SUMS.txt)。
 
-**离线安装**　可从同一版发行附件中取出 `Mimi-mods.exe`、`backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
+**离线安装**　请取用 [4.11.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
 
 [新版界面](ui)用 WPF 承载 WebView2，界面与图片都内置在程序里。缺少 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)时会启用兼容界面。使用 `Mimi-mods.exe --classic` 也可以主动打开兼容界面。
 
-![Mimi-mods 4.11 新版界面，左侧为导航，右侧是模组卡片、手柄映射与按键宏](docs/launcher.png)
+## 已经安装过，怎么更新？
+
+- **从 4.11 升级**　先退出旧版，运行[新版安装器](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)，确认是原来的 `Mimi-mods` 文件夹，点「更新启动器」。已通过校验的模组包会继续使用。安装器只会替换已知的官方旧版程序。自行修改过的程序请保留，另选空目录安装。
+- **从 4.11.1 开始**　启动时会在后台查询 [GitHub 最新正式版](https://github.com/xxbbm/Mimi-mods/releases/latest)。检查只请求版本和发行文件信息，GitHub 不通时会查询官网。点顶部新版提示，再选「下载更新」才会保存安装器。下载完成后可选「稍后安装」或「退出并打开安装器」。也可点左上角 **MM → 检查更新**。离线时仍能使用现有版本。
+
+![Mimi-mods 4.11.1 新版界面，左侧为导航，右侧是模组卡片、手柄映射与按键宏](docs/launcher.png)
 
 ## 从源码运行
 
@@ -53,6 +58,8 @@
 
 ## 第一次使用
 
+安装器和启动器都有首次使用教程。点「下一步」才会继续，也可以点「跳过教程」。首次打开「手柄映射」和「按键宏」时分别有独立教程。随时点左上角 **MM** 打开设置，就能重看对应的教程，或切换简体中文、繁體中文、English。启动器设置里还能调节动效和卡片展开速度。
+
 1. 退出游戏。在「逃离后室」页核对自动识别的游戏目录，或点击「选择目录」。
 2. 勾选要保留的模组，点击「应用并更新」。确认窗口会列出新增、更新和移出的文件数量。**取消勾选已安装的项目会将其移出。**
 3. 若要撤销，点击「恢复上一步」。后室文件备份位于游戏目录的 `.mmsjdy-mods-backups`，操作中断时先恢复再继续。
@@ -67,7 +74,7 @@
 .\build.ps1 -DesktopTest -Screenshots .cache\screens
 ```
 
-测试包括模拟输入、宏录制与回放、按键配置的写入和恢复、路径检查、同名文件保护、4.11 脚本校验、兼容界面的四个页面。`-DesktopTest` 需要 WebView2 运行时，检查新版六个页面、日夜切换、本地按键恢复、映射与宏保存。运行前请退出游戏。测试使用临时目录，不写入实际游戏目录。
+测试包括模拟输入、宏录制与回放、按键配置的写入和恢复、路径检查、同名文件保护、4.11 脚本校验、兼容界面的四个页面。`-DesktopTest` 需要 WebView2 运行时，检查新版六个页面、日夜切换、本地按键恢复、映射与宏保存、教程回放、语言切换和更新提示。运行前请退出游戏。测试使用临时目录，不写入实际游戏目录。
 
 将 `bin\LauncherTests.exe` 复制到资源所在的临时文件夹，可用 `--base-only` 验证仅后室安装，用 `--pack-only` 验证两个独立包或原版整包，用 `--paired` 验证原版程序及整包。加上 `--all-files` 会逐项读取并校验文件，无需运行游戏或第三方插件。测试还会在临时游戏目录检查安装与回滚。
 

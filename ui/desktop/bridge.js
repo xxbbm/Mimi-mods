@@ -1,5 +1,6 @@
 // Asynchronous, typed messages to the local host. No arbitrary path or shell access.
 const native=window.chrome.webview,waiting=new Map();
+let priorProfile=false,needsRedraw=false;
 let messageNr=0,nativeJob=null,initialized=false,lastStyle='',savedPresets={},gameErrors={},profileStore;
 function notify(action,data={}){native.postMessage({action,...data})}
 function invoke(action,data={}){
@@ -10,14 +11,21 @@ function invoke(action,data={}){
  })
 }
 function renderHere(page){
- if(S.page===page&&!topDialog())go(page,{instant:true,force:true})
+ if(S.page!==page)return;
+ if(!topDialog()){go(page,{instant:true,force:true});return}
+ if(!needsRedraw){
+   needsRedraw=true;
+   const first=stack[0],after=first.options.cleanup;
+   first.options.cleanup=(...args)=>{after?.(...args);needsRedraw=false;setTimeout(()=>{if(S.page===page&&!topDialog()&&!appBusy)renderHere(page)},0)}
+ }
 }
 function hostData(m){
  const {kind}=m;
+ if(kind==='preferenceError'){toast('无法保存偏好设置，本次打开仍然有效。',true);return}
  if(kind==='progress'){nativeJob?.update(m);return}
  if(kind==='level'){root.style.setProperty('--level',String(Math.max(.01,Math.min(.24,m.value*.45))));return}
  if(kind==='noAudio'){S.look.audio=false;applyLook();renderHere('look');toast('无法获取播放音量，已关闭音量联动。',true);return}
- if(kind==='close'){if(topDialog()){if(!topDialog().options.locked)closeDialog();return}appExit();return}
+ if(kind==='close'){if(tutorial&&topDialog()?.el===tutorial.el){appExit();return}if(topDialog()){if(!topDialog().options.locked)closeDialog();return}appExit();return}
  if(kind==='wait'){toast('正在处理，请稍候。');return}
  if(kind==='size'){
   zoomed=m.maximized;
@@ -28,6 +36,12 @@ function hostData(m){
  if(kind==='located'){
   deckCtrl?.settle();
   if(m.page==='back')setBack(m.data,true);else setLeft(m.data,true);
+  // A background scan can finish after the first spotlight has appeared.
+  // Refresh the controls underneath it without dismissing or advancing it.
+  if(m.page==='back'&&S.page==='back'&&tutorial?.id==='back'){
+   go('back',{instant:true,force:true,keep:true});
+   tutorial.steps=guideSteps('back');renderGuide(false,0);return
+  }
   renderHere(m.page);return
  }
  if(kind==='inputs'){
@@ -66,6 +80,9 @@ function usePresets(game){
  S.macro={...macroDefaults(game),macros:copy(presets),saved:copy(presets)}
 }
 const environment={
+ preference(key,value){notify('preference',{value:key,names:[value]})},
+ autoGuide:true,
+ guide(state,key){this.preference(key,state)},
  audioInfo:'背景随扬声器的播放音量变化，不使用麦克风。',
  page(id){
   if(id==='keys'&&gameErrors.keys)setTimeout(()=>{
@@ -83,6 +100,7 @@ const environment={
  start(){
   document.body.classList.add('desktop');workspace.inert=true;
   try{
+   priorProfile=localStorage.getItem('mimi-look')!==null;
    const l=JSON.parse(localStorage.getItem('mimi-look')||'{}');
    for(const k of Object.keys(S.look)){
     if(k==='custom'||typeof l[k]!==typeof S.look[k])continue;
@@ -100,12 +118,16 @@ const environment={
  async ready(){
   try{
    const response=await invoke('hello');
-   initialized=true;appearance(S.look);
+   restorePreferences(response.preferences);loadLessons(response.preferences);
+   initialized=true;applyLook();
    if(response.keys)setKeys(response.keys);
    else gameErrors.keys=response.keyError;
    savedPresets={back:response.presets,left:response.leftPresets};
    usePresets('back');setPad(response.mapping);S.left.pack=response.optional;
-   workspace.inert=false;renderHere(S.page)
+   workspace.inert=false;renderHere(S.page);
+   const guide=response.preferences?.guide;
+   if(guide==='started'||guide?.startsWith('step')||(!guide&&!priorProfile))startGuide(true);
+   environment.updates.check(false);
   }catch(err){showError(err)}
  }
 };

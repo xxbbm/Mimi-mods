@@ -26,7 +26,7 @@ Object.assign(actions,{
  padWasd:()=>{S.pad.maps[S.pad.dir].splice(16,4,'W','S','A','D');renderPad();toast('已设为 WASD')},
  padSave:()=>savePad(false),padEnable:()=>savePad(true),driver:driverPanel,
  driverCheck:()=>{if(topDialog()?.driver)closeDialog(true);job('重新检测驱动',['查找 ViGEmBus 服务','检查虚拟手柄连接'],()=>{toast(S.pad.driver?'ViGEmBus 已就绪。':'未安装驱动。');renderPad(false)},{duration:980})},
- driverDemo:()=>{closeDialog(true);job('演示驱动安装',['准备离线安装包','安装 ViGEmBus','重新检测驱动'],()=>{S.pad.driver=true;renderPad(false);info('驱动已就绪','<p>演示完成，可以试用键鼠转手柄了。电脑上的驱动没有变化。</p>')})},
+ driverDemo:()=>{closeDialog(true);job('演示驱动安装',['准备离线安装包','安装 ViGEmBus','重新检测驱动'],()=>{S.pad.driver=true;S.pad.driverState='Ready';renderPad(false);info('驱动已就绪','<p>演示完成，可以试用键鼠转手柄了。电脑上的驱动没有变化。</p>')})},
  repair:()=>{const p=S.pad;confirmBox(p.repair?'撤销 Game Bar 修复？':'修复 Game Bar 弹窗？',`<p>${p.repair?'撤销后，连接手柄时可能再次出现提示。':'如果看到「获取打开此 ms-gamebar 链接的应用」，可以在这里修复或撤销。'}</p><div class="card mt note">本次仅演示界面，不修改系统设置。</div>`,p.repair?'撤销修复':'修复弹窗',()=>{p.repair=!p.repair;renderPad(false);toast(p.repair?'已演示修复，可随时撤销。':'已撤销演示修复。')})}
 });
 onChange.padUnit=(_,b)=>{S.pad.unit=+b.value;renderPad(false);pop(pick('.deviceInfo'))};

@@ -1149,7 +1149,7 @@ internal partial class Studio : Window
         StackPanel stackPanel = Line(
             viewbox,
             Pad(T("Mimi-mods", 17.0, "Paper", true), 9.0),
-            Pad(T("v4.11", 12.0, "Paper"), 10.0, 2.0)
+            Pad(T("v4.11.1", 12.0, "Paper"), 10.0, 2.0)
         );
         stackPanel.Children[2].Opacity = 0.77;
         stackPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
@@ -1830,6 +1830,7 @@ internal partial class Studio : Window
             if (!testing)
             {
                 Locate(null);
+                CheckClassicUpdate();
             }
         };
         base.SizeChanged += delegate

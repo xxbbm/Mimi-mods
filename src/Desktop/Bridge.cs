@@ -76,6 +76,13 @@ internal partial class Studio
                     return;
                 case "cancel": if (download != null) download.Cancel(); return;
                 case "panic": StopMacros(); return;
+                case "checkRelease": CheckRelease(r.id); return;
+                case "openRelease": OpenRelease(r.id,r.value); return;
+                case "preference":
+                    if ((r.value=="language" || r.value=="guide" || r.value=="padGuide" || r.value=="macroGuide" || r.value=="motion") && r.names!=null && r.names.Length==1 &&
+                        !new InterfacePreferences(settings).Set(r.value, r.names[0]))
+                        Send(new { kind = "preferenceError" });
+                    return;
                 case "style": SetIcon(r.flag); FollowAudio(r.number == 1); return;
             }
             if (busy)
@@ -113,11 +120,12 @@ internal partial class Studio
                     string keyError = null;
                     if (testMode) keysFile = new InputStore(Path.Combine(settings, "Input.ini"));
                     try { keys = KeysState(); } catch (Exception ex) { keyError = ex.Message; }
-                    var hello = new { keys, keyError, mapping = PadState(), presets = Presets(false),
+                    var hello = new { keys, keyError, preferences = new InterfacePreferences(settings).Desktop(), mapping = PadState(), presets = Presets(false),
                         leftPresets = Presets(true), optional = OptionalPresent() };
                     if (!testMode) AutoLocate();
                     OnReady();
                     return hello;
+                case "downloadRelease": return await FetchRelease(r.value);
                 case "backFolder":
                 case "backScan":
                     backScanned = true;

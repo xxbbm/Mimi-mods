@@ -42,7 +42,7 @@ Object.assign(actions,{
    const c=S.macro,source=await perform('','macroImport');
    if(!source?.length)return;
    confirmBox('导入按键宏',`<p>用文件中的 ${source.length} 条宏替换编辑列表？导入后所有宏默认停用。</p>
-    <div class="card mt diskText">${source.map(m=>esc(m.name)).join('、')}</div>`,'确认导入',()=>{
+    <div class="card mt diskText" translate="no">${source.map(m=>esc(m.name)).join('、')}</div>`,'确认导入',()=>{
       c.macros=source;c.idx=0;renderMacro();toast('请检查每项动作和生效窗口，确认后再勾选。')
    })
  }

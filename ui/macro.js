@@ -25,7 +25,7 @@ function stepSummary(){
 }
 function macroList(){
  const c=S.macro;
- return c.macros.map((m,i)=>`<div class="preset ${i===c.idx?'chosenPreset':''}"><button class="dotbox" data-a="macroToggle/${i}" aria-pressed="${m.on}" aria-label="随配置启用${esc(m.name)}" ${dis(c.active)}>${I('check',13)}</button><button class="presetTitle" data-a="macroSelect/${i}"><b class="trim">${esc(m.name||'未命名')}</b><span class="trim">${esc(m.trigger||'未绑定')}　·　${['按次','按住连发','开关循环'][m.mode]}</span></button></div>`).join('')
+ return c.macros.map((m,i)=>`<div class="preset ${i===c.idx?'chosenPreset':''}"><button class="dotbox" data-a="macroToggle/${i}" aria-pressed="${m.on}" aria-label="随配置启用${esc(m.name)}" ${dis(c.active)}>${I('check',13)}</button><button class="presetTitle" data-a="macroSelect/${i}"><b class="trim" ${m.name?'translate="no"':''}>${esc(m.name||'未命名')}</b><span class="trim">${esc(m.trigger||'未绑定')}　·　${['按次','按住连发','开关循环'][m.mode]}</span></button></div>`).join('')
 }
 function macroAside(){
  const el=pick('#presetList'),c=S.macro,scroll=el.scrollTop;el.innerHTML=macroList();el.scrollTop=scroll;const n=pick('.chosenPreset',el);

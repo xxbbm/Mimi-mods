@@ -18,7 +18,9 @@ internal sealed class Downloader
         "", "https://gh-proxy.com/", "https://ghproxy.net/",
         "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/"
     };
-    const string SiteApp = "https://mimi-mods.vercel.app/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.1/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.1/Mimi-mods.exe";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
     const string BaseName = "Mimi-4.11-backrooms.pack";
     const string OptionalName = "Mimi-4.11-l4d2.pack";
@@ -137,12 +139,46 @@ internal sealed class Downloader
     }
 #endif
 
+    // Only an exact, known older release binary is eligible for in-place upgrade.
+    // Leave all user builds, game packs and unrelated files untouched.
+    internal static bool CanUpdate(string folder)
+    {
+#if LAUNCHER
+        return false;
+#else
+        try
+        {
+            string path=Path.Combine(folder,AppName);
+            var existing=new FileInfo(path);
+            if(!existing.Exists || (existing.Attributes & FileAttributes.ReparsePoint)!=0) return false;
+            using(var reader=new StreamReader(typeof(Downloader).Assembly.GetManifestResourceStream("Mimi.KnownLaunchers")))
+            {
+                string digest=null;
+                string line;
+                while((line=reader.ReadLine())!=null)
+                {
+                    string[] parts=line.Split(' ');
+                    if(parts.Length!=3 || existing.Length!=long.Parse(parts[1])) continue;
+                    if(digest==null)
+                        using(var input=File.OpenRead(path))
+                        using(var sha=SHA256.Create())
+                            digest=BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
+                    if(digest==parts[2] && !All.Any(p=>p.Group=="app" && p.Hash==digest)) return true;
+                }
+                return false;
+            }
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+#endif
+    }
+
     long Remaining(string group, string filename)
     {
         string path = Path.Combine(folder, filename);
         RejectLinks(path);
         RejectLinks(path + ".downloading");
-        if (File.Exists(path))
+        if (File.Exists(path) && (group != "app" || !CanUpdate(folder)))
             return 0;
         long size = All.Where(p => p.Group == group).Sum(p => p.Length);
         var partial = new FileInfo(path + ".downloading");
@@ -182,6 +218,7 @@ internal sealed class Downloader
         RejectLinks(target);
         RejectLinks(stage);
         long length = parts.Sum(p => p.Length);
+        bool upgrade = false;
         if (File.Exists(target))
         {
             report(finished, total, "正在检查已有的" + title);
@@ -195,7 +232,9 @@ internal sealed class Downloader
                 }
             }
             // Do not overwrite an unfamiliar file, including a manually modified build.
-            throw new IOException("这里已有不同版本的 " + filename + "。请换一个文件夹，或先把原文件移走。");
+            upgrade = group == "app" && filename == AppName && CanUpdate(folder);
+            if (!upgrade)
+                throw new IOException("这里已有不同版本的 " + filename + "。请换一个文件夹，或先把原文件移走。");
         }
 
         using (var output = new FileStream(stage, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
@@ -222,7 +261,16 @@ internal sealed class Downloader
             }
             output.Flush(true);
         }
-        File.Move(stage, target);
+        token.ThrowIfCancellationRequested();
+        if (!upgrade) { File.Move(stage, target); return; }
+        // Recheck just before the atomic swap. A failed replacement leaves
+        // the verified download in place for the next attempt.
+        RejectLinks(stage);
+        if (!CanUpdate(folder))
+            throw new IOException("原启动器已被修改，请核对安装目录后重试。");
+        try { File.Replace(stage, target, null); }
+        catch (IOException e) { throw new IOException("请先退出正在运行的 Mimi-mods，再重试更新。", e); }
+        catch (UnauthorizedAccessException e) { throw new IOException("请先退出正在运行的 Mimi-mods，再重试更新。", e); }
     }
 
     bool Matches(Stream source, long start, Part part)
@@ -285,7 +333,7 @@ internal sealed class Downloader
     {
         Exception last = null;
         var routes = Enumerable.Range(0, Prefixes.Length).Select(i => (preferred + i) % Prefixes.Length).ToList();
-        if (part.Name == AppName) routes.Insert(1, -1);
+        if (part.Name == AppName) routes.InsertRange(1, new[] { -1, -2 });
         routes.Add(preferred);
         bool slowRetry = true, canRetryPartial = true;
         for (int attempt = 0; attempt < routes.Count; attempt++)
@@ -293,7 +341,8 @@ internal sealed class Downloader
             token.ThrowIfCancellationRequested();
             int line = routes[attempt];
             long resumeOffset = saved;
-            string url = line < 0 ? SiteApp : Prefixes[line] + Release + part.Name;
+            string url = line == -1 ? SiteApp : line == -2 ? SiteAlias
+                : Prefixes[line] + (part.Name == AppName ? AppRelease : Release) + part.Name;
             string status = line == 0 ? "正在下载" + title
                 : line < 0 ? "正在从官网下载启动器" : "备用线路 " + line + " · " + title;
             report(finished + saved, total, attempt == 0 ? status : "正在切换下载线路…");
@@ -380,7 +429,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11";
+        req.UserAgent = "Mimi-mods-Setup/4.11.1";
         req.Timeout = 8500;
         req.ReadWriteTimeout = 12500;
         req.MaximumAutomaticRedirections = 6;

@@ -135,6 +135,8 @@ function sharedModel(from,to){
 function go(p,how={}){
  if(!['back','left','keys','pad','macro','look'].includes(p))return;
  if(!how.force&&S.page!==p&&canLeave(S.page,p,how)===false)return;
+ const firstGuide=!how.instant&&p!==S.page&&guidedEntry(p);
+ if(firstGuide)how={...how,instant:true};
  if(!how.keep)cleanDialogs();
  many('.flyArt',root).forEach(n=>n.remove());
  if(ring.dir)settleTheme();
@@ -152,6 +154,7 @@ function go(p,how={}){
  else if(p==='pad')renderPad();
  else if(p==='macro')renderMacro();
  const view=home.hidden?sub:home;fly?.();corridor.sync();
+ if(firstGuide)startGuide(true,p);
  if(!how.instant&&before!==p){
   animate(view,[{opacity:.4,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0px)'}],285);
   animate(pick('#heading'),[{opacity:0,transform:'translateX(-6px)'},{opacity:1,transform:'translateX(0px)'}],260);

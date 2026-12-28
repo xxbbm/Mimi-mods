@@ -20,7 +20,7 @@ function renderLook(initial=true){
  <div class="between bgHeading"><h2>背景图片</h2><div class="row tight">${B(l.wall?'隐藏壁纸':'显示壁纸','lookToggle/wall','btn')}${B('查看原图','fullWall','quiet','expand')}</div></div>
  <div class="sheet paperEdit"><div class="wallEditor">
  <button class="wallSample" data-a="fullWall" aria-label="预览背景原图"><i></i></button>
- <div class="wallMeta"><b class="trim">${esc(use?l.wallTitle:'零层 · 迷廊')}</b><p class="note">${use?'自选背景':'内置背景　·　1600 × 1000'}</p>
+ <div class="wallMeta"><b class="trim" ${use?'translate="no"':''}>${esc(use?l.wallTitle:'零层 · 迷廊')}</b><p class="note">${use?'自选背景':'内置背景　·　1600 × 1000'}</p>
  <div class="row tight mt8">${B(l.custom?'更换图片':'选择图片','uploadWall','secondary')}${l.custom?B(use?'使用默认':'使用自选','useCustom','bare')+icon('trash','removeWall','移除自选背景'):''}</div></div></div>
  <div class="ranges">${range('水平位置','x')}${range('垂直位置','y')}${range('背景压暗','dark')}</div></div>
  <input id="fileIn" type="file" accept="image/jpeg,image/png,image/bmp,.jpg,.jpeg,.png,.bmp" hidden>
@@ -30,7 +30,7 @@ function renderLook(initial=true){
  ${row('音量联动',environment.audioInfo,toggle(l.audio,'lookToggle/audio','音量联动'))}
  ${row('界面动画','切页、卡片、水波与日夜切换。',B('预览动效','sampleMotion','linkBtn','play',dis(!l.motion))+toggle(l.motion,'lookToggle/motion','界面动画'))}
  </div>
- <div class="between lookbottom"><span class="note">Mimi-mods　4.11</span>${B('仅供非商业使用　/　许可与署名','credits','bare')}</div>
+ <div class="between lookbottom"><span class="note">Mimi-mods　4.11.1</span>${B('仅供非商业使用　/　许可与署名','credits','bare')}</div>
  </div>`;
  const file=pick('#fileIn'),drop=pick('.paperEdit');
  file.onchange=()=>loadWall(file.files?.[0]);
@@ -56,7 +56,7 @@ function fullWall(){
 }
 function credits(){
  const items=['DawnUI','ViGEm.NET','Mimi-mods','早期 MIT 版本','Uiverse Galaxy','WebView2 SDK','WebView2 组件声明','ViGEmBus · Nefarius'];
- const body=`<div class="card"><div class="row"><div class="logoTiny"><i class="brand-pic"></i></div><div class="grow"><h3>Mimi-mods　4.11</h3><div class="note">米米世界大玉　·　xxbbm</div></div><span class="badgeOn">仅供非商业使用</span></div>
+ const body=`<div class="card"><div class="row"><div class="logoTiny"><i class="brand-pic"></i></div><div class="grow"><h3>Mimi-mods　4.11.1</h3><div class="note">米米世界大玉　·　xxbbm</div></div><span class="badgeOn">仅供非商业使用</span></div>
  <div class="divider"></div><p>界面与交互设计　米米世界大玉<br>项目沿用清晨方白晓的 DawnUI 与 Uiverse Galaxy 的部分组件。游戏和工坊内容归各自权利人所有。</p></div>
  <div class="stack mt">${items.map((t,i)=>B(`<span>${t}</span><span>${i===7?'BSD-3-Clause':i>4?(i===5?'Microsoft':'Notices'):[0,2].includes(i)?'PolyForm Noncommercial 1.0.0':'MIT'}</span>`,'license/'+i,'licRow')).join('')}</div>`;
  dialog('许可与署名',body,B('关闭','dismiss','primary'),{w:526})
@@ -72,7 +72,7 @@ function lookFlag(k,btn){
  const l=S.look;l[k]=!l[k];if((k==='pan'||k==='audio')&&l[k])l.wall=true;
  applyLook();btn?.setAttribute('aria-checked',l[k]);
  if(k==='wall'||k==='pan'||k==='audio')pick('[data-a="lookToggle/wall"]').textContent=l.wall?'隐藏壁纸':'显示壁纸';
- if(k==='motion')pick('[data-a="sampleMotion"]').disabled=!l.motion;
+ if(k==='motion'){pick('[data-a="sampleMotion"]').disabled=!l.motion;environment.preference?.('motion',l.motion?'on':'off')}
 }
 Object.assign(actions,{
  palette:choosePalette,lookToggle:lookFlag,
@@ -81,7 +81,7 @@ Object.assign(actions,{
  useCustom:()=>{S.look.useCustom=!S.look.useCustom;S.look.wall=true;applyLook();renderLook(false)},
  removeWall:()=>confirmBox('移除自选图片？','<p>恢复内置背景，原图片会保留。</p>','移除',()=>{environment.wall?.(null);URL.revokeObjectURL(S.look.custom);Object.assign(S.look,{custom:'',wallTitle:'',useCustom:false});applyLook();renderLook(false)},{danger:true}),
  resetLook:()=>confirmBox('恢复默认外观？','<p>恢复初雪配色、图标和背景位置。保留已经选择的本地图片。</p>','恢复默认',()=>{
- const old=S.look;S.look={...buildLook(),custom:old.custom,wallTitle:old.wallTitle,night:old.night};applyLook();renderLook();toast('已恢复默认外观。')}),
+ const old=S.look;S.look={...buildLook(),custom:old.custom,wallTitle:old.wallTitle,night:old.night};applyLook();environment.preference?.('motion',S.look.motion?'on':'off');renderLook();toast('已恢复默认外观。')}),
  license:i=>info('许可原文','<pre class="noticeText">'+esc(DATA.licenses[+i])+'</pre>','返回',{w:644}),
  sampleMotion:()=>{showFans();stagger(many('.toggles .settingRow'),9,86);pop(pick('.wallSample'));animate(pick('.brand-pic'),[{transform:'rotate(0)'},{transform:'rotate(-10deg) scale(1.12)'},{transform:'none'}],640)}
 });

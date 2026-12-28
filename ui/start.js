@@ -25,6 +25,7 @@ function handleButton(e){
  }
 }
 function down(e){
+ if(tutorial&&topDialog()?.el===tutorial.el&&(e.key==='Escape'||(e.repeat&&['Enter',' '].includes(e.key)))){e.preventDefault();return}
  const key=e.key,top=topDialog(),field=e.target.matches?.('input,select,textarea');
  if(key==='F12'&&(S.macro.active||S.page==='macro')){e.preventDefault();panic();return}
  if(key==='Escape'){
@@ -49,6 +50,10 @@ function down(e){
  if(!field&&key==='F1'&&!top&&!e.target.matches?.('.tile')){e.preventDefault();credits()}
  if(key==='Enter'&&top?.options.ok&&!field&&e.target.matches?.('.dialog')){e.preventDefault();run('accept')}
 }
+// Also guard delegated clicks and queued commands fired while a modal is opening.
+document.addEventListener('click',e=>{
+ if(e.target.closest?.('[inert]')){e.preventDefault();e.stopImmediatePropagation()}
+},true);
 document.addEventListener('click',handleButton);
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset?.i)cmd(el.dataset.i,el,e,onInput)});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset?.c)cmd(el.dataset.c,el,e,onChange)});

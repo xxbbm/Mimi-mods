@@ -1,0 +1,103 @@
+安装 Mimi-mods|安裝 Mimi-mods|Install Mimi-mods
+Windows 10 / 11  ·  64 位|Windows 10 / 11  ·  64 位|Windows 10 / 11  ·  64-bit
+切换日夜模式|切換日夜模式|Switch light or dark mode
+额外安装求生之路 2 模组|額外安裝求生之路 2 模組|Install Left 4 Dead 2 mods
+已选|已選|Selected
+可选|可選|Optional
+启动器和 12 款模组|啟動器和 12 款模組|Launcher and 12 mods
+已选择，额外下载 2.77 GB|已選擇，額外下載 2.77 GB|Selected · 2.77 GB extra
+额外下载 2.77 GB，也可以以后再装|額外下載 2.77 GB，也可以以後再裝|2.77 GB extra · Can be added later
+将安装两个游戏的模组。|將安裝兩個遊戲的模組。|Both games are selected.
+后室已选好，可以直接开始安装。|後室已選好，可以直接開始安裝。|Backrooms is selected. You’re ready to install.
+已下载，可在启动器里选择模组|已下載，可在啟動器裡選擇模組|Downloaded · Select mods in the launcher
+继续安装|繼續安裝|Resume installation
+检查已安装的文件|檢查已安裝的檔案|Check installed files
+开始安装|開始安裝|Install
+已找到上次的进度，可以接着下载。|已找到上次的進度，可以接著下載。|Your previous download can be resumed.
+已找到后室资源，检查通过后会直接使用。|已找到後室資源，檢查通過後會直接使用。|Existing Backrooms files will be verified and reused.
+其他盘空间不足或不可用，可以更改位置。|其他盤空間不足或不可用，可以更改位置。|Other drives are unavailable. You can change the folder.
+安装到|安裝到|Install to
+安装到 |安裝到 |Install to
+更改位置|更改位置|Change
+GitHub 优先 · 自动换源|GitHub 優先 · 自動換源|GitHub first · Auto fallback
+在桌面创建快捷方式|在桌面創建捷徑|Create a desktop shortcut
+打开安装文件夹|開啟安裝資料夾|Open installation folder
+仅供非商业使用   ·   许可与署名|僅供非商業使用   ·   授權與署名|Noncommercial use only   ·   Licenses & credits
+Mimi-mods · 许可与署名|Mimi-mods · 授權與署名|Mimi-mods · Licenses & credits
+选择游戏和安装位置|選擇遊戲和安裝位置|Choose games and a folder
+暂停后可重看教程|暫停後可重看教程|Pause to replay the tour
+已开启|已開啟|On
+已关闭|已關閉|Off
+先选要玩的游戏|先選要玩的遊戲|Choose your games
+后室已经选好。也玩求生之路 2，就打开下面的开关。它会多下 2.77 GB，以后也能补装。|後室已經選好。也玩求生之路 2，就開啟下面的開關。它會多下 2.77 GB，以後也能補裝。|Backrooms is included. Turn on Left 4 Dead 2 for 2.77 GB of extra mods. You can also add them later.
+确认安装位置|確認安裝位置|Check the folder
+优先装到 D 盘，自动创建文件夹和桌面快捷方式。想换盘，点「更改位置」。|優先裝到 D 盤，自動創建資料夾和桌面捷徑。想換盤，點「更改位置」。|Setup prefers drive D and creates a folder and desktop shortcut. Choose “Change” to use another drive.
+点一下就能安装|點一下就能安裝|Ready to install
+点「开始安装」，下载不顺时会自动换线路。安装好后打开 Mimi-mods，再选择想用的模组。|點「開始安裝」，下載不順時會自動換線路。安裝好後開啟 Mimi-mods，再選擇想用的模組。|Click “Install”. If a download stalls, setup tries other sources. Then open Mimi-mods to pick your mods.
+继续安装或检查文件|繼續安裝或檢查檔案|Resume or verify
+这里会接着上次的进度下载，也会检查已安装的文件。完成后打开 Mimi-mods 选择模组。|這裡會接著上次的進度下載，也會檢查已安裝的檔案。完成後開啟 Mimi-mods 選擇模組。|Setup resumes downloads and checks existing files. When finished, open Mimi-mods to pick your mods.
+选择要安装到的磁盘或文件夹。安装器会自动新建 Mimi-mods 文件夹。|選擇要安裝到的磁碟或資料夾。安裝器會自動新建 Mimi-mods 資料夾。|Choose a drive or folder. Setup creates a Mimi-mods subfolder for you.
+无法写入这个位置，请点「更改位置」选择其他文件夹。|無法寫入這個位置，請點「更改位置」選擇其他資料夾。|Unable to write here. Choose “Change” and select another folder.
+请选择安装位置|請選擇安裝位置|Choose an installation folder
+将安装到 {0}。\n\n如果想换盘，请点「否」，再点「更改位置」。要继续吗？|將安裝到 {0}。\n\n如果想換盤，請點「否」，再點「更改位置」。要繼續嗎？|Install to {0}?\n\nTo use another drive, click No, then Change.
+确认使用系统盘|確認使用系統盤|Use the system drive?
+可以保留当前进度，下次打开安装器选择同一位置就能继续。|可以保留當前進度，下次開啟安裝器選擇同一位置就能繼續。|Your progress will be saved. Choose the same folder to resume.
+暂停并退出安装？|暫停并退出安裝？|Pause and exit setup?
+正在暂停…|正在暫停…|Pausing…
+正在安装|正在安裝|Installing
+选择上次的安装位置就能接着下载。|選擇上次的安裝位置就能接著下載。|Choose the previous folder to resume.
+暂停安装|暫停安裝|Pause
+安装完成|安裝完成|Installation complete
+打开启动器，选择想用的模组。|開啟啟動器，選擇想用的模組。|Open the launcher and pick the mods you want.
+打开 Mimi-mods|開啟 Mimi-mods|Open Mimi-mods
+后室和求生之路 2 已准备好|後室和求生之路 2 已準備好|Backrooms and Left 4 Dead 2 are ready
+后室模组已准备好|後室模組已準備好|Backrooms mods are ready
+以后可以从桌面打开 Mimi-mods。|以後可以從桌面開啟 Mimi-mods。|Use your desktop shortcut to open Mimi-mods.
+桌面快捷方式未创建，可以从安装文件夹打开。|桌面捷徑未創建，可以從安裝資料夾開啟。|Shortcut unavailable. Open the installation folder instead.
+从安装文件夹打开 Mimi-mods.exe 即可。|從安裝資料夾開啟 Mimi-mods.exe 即可。|Launch Mimi-mods.exe from the installation folder.
+安装位置|安裝位置|Installation folder
+请在安装文件夹中打开 Mimi-mods.exe。|請在安裝資料夾中開啟 Mimi-mods.exe。|Open Mimi-mods.exe from the installation folder.
+启动器暂时无法打开|啟動器暫時無法開啟|Unable to open the launcher
+正在准备安装|正在準備安裝|Preparing
+这个文件夹不能写入。请点「更改位置」，选择你自己的文件夹。|這個資料夾不能寫入。請點「更改位置」，選擇你自己的資料夾。|This folder is read-only. Choose Change and pick your own folder.
+这次安装没有完成。请检查网络和安装位置，再试一次。|這次安裝沒有完成。請檢查網路和安裝位置，再試一次。|Check your connection and installation folder, then try again.
+安装未完成|安裝未完成|Installation incomplete
+重新尝试|重新嘗試|Retry
+Mimi-mods 安装提示|Mimi-mods 安裝提示|Mimi-mods setup
+安装器信息不完整，请重新下载安装器。|安裝器資訊不完整，請重新下載安裝器。|The setup file is incomplete. Please download it again.
+求生之路 2 模组|求生之路 2 模組|Left 4 Dead 2 mods
+后室模组|後室模組|Backrooms mods
+启动器|啟動器|launcher
+这里空间不足，还需约 {0} 的可用空间。请点「更改位置」换一个盘。|這裡空間不足，還需約 {0} 的可用空間。請點「更改位置」換一個盤。|About {0} of free space is needed. Click Change to choose another drive.
+这里有同名的文件链接，请换一个空文件夹。|這裡有同名的檔案鏈接，請換一個空資料夾。|A file link has the same name. Please use an empty folder.
+正在检查已有的|正在檢查已有的|Verifying existing
+已找到|已找到|Found
+这里已有不同版本的 {0}。请换一个文件夹，或先把原文件移走。|這裡已有不同版本的 {0}。請換一個資料夾，或先把原檔案移走。|Another version of {0} is here. Choose a different folder or move it first.
+这里有其他未完成的下载，请换一个文件夹。|這裡有其他未完成的下載，請換一個資料夾。|An unrelated partial download exists here. Choose another folder.
+正在检查离线文件 |正在檢查離線檔案 |Checking offline file
+本地写入校验未通过，请检查磁盘。|本地寫入校驗未通過，請檢查磁碟。|File verification failed. Check your disk.
+正在下载|正在下載|Downloading
+正在从官网下载启动器|正在從官網下載啟動器|Downloading launcher from the website
+备用线路 |備用線路 |Mirror
+正在切换下载线路…|正在切換下載線路…|Trying another source…
+正在检查|正在檢查|Verifying
+所有线路暂时不可用，或文件校验未通过。进度已保留，可重试或使用离线文件。|所有線路暫時不可用，或檔案校驗未通過。進度已保留，可重試或使用離線檔案。|All sources failed or the download could not be verified. Progress was saved. Retry or use offline files.
+请先退出正在运行的 Mimi-mods，再重试更新。|請先退出正在運行的 Mimi-mods，再重試更新。|Exit the running Mimi-mods launcher, then try updating again.
+更新启动器|更新啟動器|Update launcher
+将保留已有模组包，只更新启动器。|將保留已有模組包，只更新啟動器。|Existing mod packs will be kept. Only the launcher will be updated.
+原启动器已被修改，请核对安装目录后重试。|原啟動器已被修改，請核對安裝目錄後重試。|The previous launcher changed. Check the folder and try again.
+设置|設定|Settings
+关闭|關閉|Close
+最小化|最小化|Minimize
+夜间模式|夜間模式|Dark mode
+界面动画|介面動畫|Animations
+界面语言|介面語言|Language
+新手教程|新手教程|Quick tour
+上一步|上一步|Back
+下一步|下一步|Next
+重看教程|重看教程|Replay tour
+跳过教程|跳過教程|Skip tour
+知道了|知道了|Got it
+许可与署名|授權與署名|Licenses & credits
+逃离后室|逃離後室|Escape the Backrooms
+求生之路 2|求生之路 2ᱨ㪐翹|Left 4 Dead 2

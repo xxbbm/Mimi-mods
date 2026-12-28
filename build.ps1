@@ -79,7 +79,7 @@ try {
     & .\ui\Build-Interface.ps1 -Target desktop
 
     $references = @(
-        '/r:System.Web.Extensions.dll','/r:System.Net.Http.dll',
+        '/r:System.Web.Extensions.dll','/r:System.Net.Http.dll','/r:System.Runtime.Serialization.dll',
         '/r:.cache\Microsoft.Web.WebView2.Core.dll','/r:.cache\Microsoft.Web.WebView2.Wpf.dll',
         '/nologo','/optimize+','/platform:x64','/codepage:65001','/utf8output',
         "/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll",

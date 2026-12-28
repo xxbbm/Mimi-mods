@@ -7,9 +7,32 @@ const environment={
  macroNote:'每次只演示一条。',
  padNote:'仅演示设备切换。',
  audioInfo:'用模拟节奏演示明暗变化，不读取扬声器或麦克风。',
- start(){},
+ autoGuide:!embedded,
+ start(){
+   restorePreferences();
+   if(!embedded){
+     S.pad.driver=false;S.pad.bundled=true;S.pad.driverState='Missing';
+     actions.driverInstall=actions.driverDemo;
+     try{
+       const data=JSON.parse(localStorage.getItem('mimi-preview-look')||'{}');
+       if(typeof data.night==='boolean')S.look.night=data.night;
+       if(typeof data.motion==='boolean')S.look.motion=data.motion;
+       if(Number.isInteger(data.palette)&&data.palette>=0&&data.palette<4)S.look.palette=data.palette
+     }catch{}
+   }
+   if(!embedded)try{
+     const seen={};for(const entry of Object.values(lessonInfo))seen[entry.key]=localStorage.getItem('mimi-preview-'+entry.key);
+     loadLessons(seen)
+   }catch{}
+ },
+ guide(state,key){
+   if(!embedded)try{localStorage.setItem('mimi-preview-'+key,state)}catch{}
+ },
  macros(game){S.macro=macroDefaults(game)},
- look(l){notifySite({night:l.night})},
+ look(l){
+   notifySite({night:l.night});
+   if(!embedded)try{localStorage.setItem('mimi-preview-look',JSON.stringify({night:l.night,motion:l.motion,palette:l.palette}))}catch{}
+ },
  page(page){notifySite({page})},
  ready(){
    const notifyWhenVisible=()=>{
@@ -24,7 +47,10 @@ const environment={
      if(!frame)frame=requestAnimationFrame(()=>{frame=0;notifySite({point:[x,y]})})
    },{passive:true});
    document.documentElement.addEventListener('pointerleave',()=>notifySite({rest:true}));
-   if(!embedded)actions.maximize=()=>toast('网页体验不会修改电脑上的游戏。');
+   if(!embedded){
+     actions.maximize=()=>toast('网页体验不会修改电脑上的游戏。');
+     if(!['skipped','complete'].includes(lessonState.back))startGuide(true)
+   }
  }
 };
 addEventListener('message',e=>{
@@ -35,7 +61,7 @@ addEventListener('message',e=>{
   const el=pick('[data-a="maximize"]');
   el.innerHTML=I(expanded?'restore':'square',15);el.setAttribute('aria-label',expanded?'还原窗口':'放大体验');
  }
- if(!appBusy&&['back','left','keys','pad','macro','look'].includes(page)){
+ if(!appBusy&&!tutorial&&['back','left','keys','pad','macro','look'].includes(page)){
    if(topDialog())cleanDialogs();
    if(page!==S.page)go(page);
    notifySite({page:S.page})

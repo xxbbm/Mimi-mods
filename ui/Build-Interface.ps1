@@ -20,7 +20,7 @@ $images=foreach($item in $art.GetEnumerator()){
     $type=if($item.Value.EndsWith('.png')){'png'}else{'jpeg'}
     '--img-'+$item.Key+':url("data:image/'+$type+';base64,'+(Read-Payload $item.Value)+'");'
 }
-$css=foreach($name in 'basis','general','controls','views','more'){Read-Text "ui/$name.css"}
+$css=foreach($name in 'basis','general','controls','views','more','guide'){Read-Text "ui/$name.css"}
 $notices=foreach($file in 'THIRD_PARTY/DawnUI.md','THIRD_PARTY/ViGEm.NET.txt','LICENSE','LICENSES/Core-MIT.txt','THIRD_PARTY/UiverseGalaxy.txt','THIRD_PARTY/WebView2-LICENSE.txt','THIRD_PARTY/WebView2-NOTICE.txt','THIRD_PARTY/ViGEmBus.txt'){Read-Text $file}
 $catalog=Read-Text 'ui/catalog.json' | ConvertFrom-Json
 $entries=@()
@@ -33,11 +33,13 @@ $catalog|Add-Member -NotePropertyName meta -NotePropertyValue $entries
 $data=($catalog | ConvertTo-Json -Depth 12 -Compress).Replace('<','\u003c')
 $parts=@('base')
 if($Target -eq 'desktop'){$parts+=@('desktop/passage','desktop/actor','desktop/hall')}
-$parts+=@('deck','shell','games','input','binding','mapping','macro','recorder','l4','look')
+$parts+=@('deck','shell','games','input','binding','mapping','macro','recorder','l4','look','language','lessons','guide')
 foreach($name in 'bridge','task','games','binding','mapping','macro','l4','plan'){$parts+="$Target/$name"}
+if($Target -eq 'desktop'){$parts+='desktop/updates'}
 $parts+='start'
 $js=foreach($name in $parts){Read-Text "ui/$name.js"}
 $code="'use strict';`nconst DATA="+$data+";`n"+($js -join "`n;`n")
+$code=$code.Replace('__ENGLISH__',(Read-Text 'ui/i18n/en.json')).Replace('__TRADITIONAL__',(Read-Text 'ui/i18n/hant.json'))
 $code=$code.Replace('__PLANES__',(Read-Text 'ui/art/room.json')).Replace('__ATLAS__',(Read-Payload 'ui/art/room.jpg'))
 if($Target -eq 'desktop'){$code=$code.Replace('__HALL_AUDIO__',(Read-Payload 'ui/art/call.mp3'))}
 if($code.Contains('</script>') -or $code -cmatch '__[A-Z]{3,}__'){throw 'Invalid interface bundle.'}

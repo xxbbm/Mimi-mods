@@ -6,7 +6,7 @@ async function perform(title,action,params={},options={}){
  if(appBusy)return null;
  let handle;
  const running=title&&dialog(title,`<div class="card runBar"><div class="between"><strong class="workText">${esc(options.line||'正在处理…')}</strong><b class="workPc"></b></div>
- <div class="meter waiting mt"><i></i></div><div class="note workAside mt8">${esc(options.hint||'完成前请保持启动器打开。')}</div></div>`,options.pause?B('暂停并保留进度','pauseTransfer','secondary','pause'):'',{w:444,locked:true});
+ <div class="meter waiting mt"><i></i></div><div class="note workAside mt8">${esc(options.hint||'完成前请保持启动器打开。')}</div></div>`,options.pause?B('暂停并保留进度','pauseTransfer','secondary','pause'):options.cancel?B('取消下载','cancelUpdate','secondary'):'',{w:444,locked:true});
  if(running)handle={
    update({percent,line,bytes,total}){
     if(line)pick('.workText',running.el).textContent=line;

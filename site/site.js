@@ -184,7 +184,7 @@ addEventListener('message',e=>{
 setTimeout(()=>{if(!ready)one('.live-note>span').textContent='界面截图 · 体验版加载中'},9500)
 
 const steps = all('.steps button')
-const hints = ['安装器默认只选中逃离后室','打开求生之路 2 开关后，下载量变为 约 3.12 GB','安装完成后点击打开 Mimi-mods']
+const hints = ['安装器首次启动时的游戏选择引导','同时选择两个游戏，下载量约 3.12 GB','安装完成后点击打开 Mimi-mods']
 steps.forEach((step,index) => step.addEventListener('click', () => {
   steps.forEach(s => s.setAttribute('aria-pressed',String(s===step)))
   swap(one('#stepImage'),step.dataset.step,hints[index],1)

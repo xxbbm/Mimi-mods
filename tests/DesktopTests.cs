@@ -19,7 +19,7 @@ internal partial class Studio
                 await Task.Delay(45);
             }
             string context = await browser.ExecuteScriptAsync(
-                "[document.body.innerText.slice(-360),typeof gameErrors!=='undefined'?gameErrors:null,typeof S!=='undefined'?S.page:null]");
+                "[document.documentElement.lang,document.body.innerText.slice(-370),typeof gameErrors!=='undefined'?gameErrors:null,typeof S!=='undefined'?S.page:null]");
             throw new Exception(action+" failed. "+last+" "+context);
         }
 
@@ -37,6 +37,81 @@ internal partial class Studio
                 await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
         }
 
+        async Task Lesson(string id,int count)
+        {
+            await ExecuteScript("run('nav/"+id+"')");
+            await Check("tutorial?.id==='"+id+"' && tutorial.automatic && workspace.inert","first "+id);
+            await ExecuteScript("window.beforeLesson=JSON.stringify([S.pad.maps,S.macro.macros,S.keys.dirty]);");
+            for(int i=0;i<count;i++)
+            {
+                await Check("tutorial?.index==="+i+" && tutorial.steps.length==="+count+" && !S.pad.enabled && !S.macro.active && !appBusy","safe "+id+" "+i);
+                await Snapshot("lesson-"+id+"-"+(i+1));
+                await Check("(()=>{const a=pick('.guideFocus').getBoundingClientRect(),b=pick('.guideCard').getBoundingClientRect();return a.width>4 && a.height>4 && b.width>4 && (a.bottom<b.top||a.top>b.bottom||a.right<b.left||a.left>b.right)})()","spotlight "+id+" "+i);
+                await ExecuteScript("pick('[data-a=guideNext]').click()");
+            }
+            await Check("!tutorial && !topDialog() && !workspace.inert && window.beforeLesson===JSON.stringify([S.pad.maps,S.macro.macros,S.keys.dirty])","no changes during "+id);
+            await ExecuteScript("go('back',{instant:true});run('nav/"+id+"')");
+            await Check("!tutorial && !topDialog()","no repeated prompt for "+id);
+            await ExecuteScript("go('back',{instant:true});pick('.brand').click();run('reviewGuide/"+id+"')");
+            await Check("tutorial.id==='"+id+"' && tutorial.index===0 && !tutorial.automatic","replay "+id);
+            await ExecuteScript("run('guideSkip');toast('')");
+            await Check("S.page==='back' && !tutorial","restore previous page");
+        }
+
+        async Task Languages(InterfacePreferences preferences)
+        {
+            await ExecuteScript("pick('.brand').click();many('.prefLang button',topDialog().el)[2].click()");
+            await Check("document.documentElement.lang==='en' && topDialog().el.innerText.includes('Settings') && topDialog().el.innerText.includes('Replay')","switch to English");
+            await Snapshot("settings-en");
+            await ExecuteScript("run('dismiss');window.languageData=JSON.stringify([S.keys.data,S.pad.maps,S.macro.macros])");
+            foreach(var id in new[]{"back","pad","macro","keys","left","look"})
+            {
+                await ExecuteScript("go('"+id+"',{instant:true})");
+                await Check("S.page==='"+id+"' && !topDialog() && !/[一-龥]/.test(pick('#heading').innerText)","English title "+id);
+                await Snapshot(id+"-en");
+                if(id=="back" || id=="pad" || id=="macro")
+                {
+                    await ExecuteScript("startGuide(false,'"+id+"')");
+                    int n=id=="back"?6:id=="pad"?5:7;
+                    for(int i=0;i<n;i++)
+                    {
+                        await Check("tutorial?.index==="+i+" && !/[一-龥]/.test(pick('.guideCard').innerText)","English tour "+id+" "+i);
+                        if(i==1) await Snapshot(id+"-guide-en");
+                        await ExecuteScript("run('guideNext')");
+                    }
+                }
+            }
+            await Check("window.languageData===JSON.stringify([S.keys.data,S.pad.maps,S.macro.macros]) && !appBusy && !S.macro.active && !S.pad.enabled","translations leave data unchanged");
+            if(preferences.Get("language")!="en") throw new Exception("English preference was not persisted");
+            await ExecuteScript("go('back',{instant:true});pick('.brand').click();many('.prefLang button',topDialog().el)[1].click()");
+            await Check("document.documentElement.lang==='zh-TW' && topDialog().el.innerText.includes('設定') && topDialog().el.innerText.includes('巨集')","traditional Chinese");
+            await Snapshot("settings-tw");
+            await ExecuteScript("many('.prefLang button',topDialog().el)[0].click();run('dismiss')");
+            await Check("document.documentElement.lang==='zh-CN' && pick('#heading').innerText.includes('模组库') && S.back.chosen.join()==='0,6,7'","restore Chinese");
+            Console.WriteLine("PASS three languages, live translation of all 18 steps and original binding data");
+        }
+
+        async Task UpdateScenarios()
+        {
+            // A controlled bridge simulates a future release, without network,
+            // file writes, launching processes or stopping the test application.
+            await ExecuteScript("window.actualInvoke=invoke;window.requests=[];window.fixture={online:true,version:'4.11.2',ready:true,saved:false};invoke=async(a,d)=>{requests.push(a);if(a==='checkRelease')return fixture;if(a==='downloadRelease')return {version:d.value};throw Error(a)};environment.updates.check(false)");
+            await Check("!pick('#updateChip').hidden && pick('#updateChip').innerText.includes('4.11.2') && !topDialog() && requests.join()==='checkRelease'","background update check without automatic download");
+            await Snapshot("update-badge");
+            await ExecuteScript("pick('#updateChip').click()");
+            await Check("topDialog().el.innerText.includes('下载更新') && requests.length===1","review before any download");
+            await Snapshot("update-review");
+            await ExecuteScript("run('dismiss');pick('.brand').click();pick('.checkNow',topDialog().el).click()");
+            await Check("topDialog().el.innerText.includes('稍后再说') && requests.length===1","defer and reopen from settings");
+            await ExecuteScript("run('accept')");
+            await Check("!appBusy && topDialog().el.innerText.includes('退出并打开安装器') && requests.join()==='checkRelease,downloadRelease'","download on explicit action, no auto-run");
+            await Snapshot("update-downloaded");
+            await ExecuteScript("cleanDialogs();S.pad.dirty=true;pick('#updateChip').click()");
+            await Check("topDialog().el.innerText.includes('未保存') && !pick('[data-a=accept]',topDialog().el) && requests.length===2","protect unsaved work before restart");
+            await ExecuteScript("S.pad.dirty=false;cleanDialogs();invoke=actualInvoke;pick('#updateChip').hidden=true");
+            Console.WriteLine("PASS update notice, defer, manual download, no automatic execution and unsaved edits");
+        }
+
         partial void OnReady()
         {
             if (testMode) RunChecks();
@@ -47,11 +122,60 @@ internal partial class Studio
             try
             {
                 await Task.Delay(180);
+                await Check("initialized && workspace.inert && tutorial?.index===0 && S.page==='back' && topDialog()?.options.locked","first launch");
+                await ExecuteScript("hostData({kind:'located',page:'back',data:{dir:'D:/SteamLibrary',installed:[]}})");
+                await Check("tutorial?.index===0 && pick('.guideCard').innerText.includes('确认游戏目录') && pick('.pathbar').innerText.includes('SteamLibrary') && workspace.inert","background scan during tour");
+                await ExecuteScript("hostData({kind:'located',page:'back',data:{dir:'',installed:[]}})");
+                await Snapshot("guide-first");
+                await ExecuteScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); pick('.guideLayer').click(); pick('#deck .tile:nth-child(2)').click()");
+                await Check("tutorial.index===0 && workspace.inert && !S.back.chosen.includes(1)","no click-through or automatic advancement");
+                await ExecuteScript("pick('[data-a=guideNext]').click()");
+                await Check("tutorial.index===1 && !pick('[data-a=guideBack]').hidden","next");
+                await Snapshot("guide-cards");
+                await Task.Delay(120);
+                if(new InterfacePreferences(settings).Get("guide")!="step1") throw new Exception("Unfinished lesson was not persisted");
+                await ExecuteScript("closeDialog(true,true);startGuide(true,'back')");
+                await Check("tutorial?.index===1 && workspace.inert","resume interrupted guide");
+                await ExecuteScript("pick('[data-a=guideBack]').click();pick('[data-a=guideSkip]').click()");
+                await Check("!topDialog() && !tutorial && !workspace.inert","skip");
+                await ExecuteScript("toast('');pick('.brand').click()");
+                await Snapshot("settings");
+                await Check("topDialog().el.innerText.includes('重看教程')","settings open");
+                var preferences = new InterfacePreferences(settings);
+                if(preferences.Get("guide")!="skipped") throw new Exception("Failed to persist skip");
+                await ExecuteScript("pick('[data-a=reviewGuide]').click()");
+                for(int step=0;step<6;step++)
+                {
+                    await Check("tutorial.index==="+step+" && workspace.inert","replay step "+step);
+                    if(step>1)await Snapshot("guide-"+(step+1));
+                    await ExecuteScript("pick('[data-a=guideNext]').click()");
+                }
+                await Check("!tutorial && S.back.chosen.join()==='0,6,7'","end guide");
+                await ExecuteScript("pick('.brand').click();many('.prefLine .seg button')[0].click()");
+                await Check("revealAfter===360","hover delay");
+                await ExecuteScript("many('.prefLine .seg button')[1].click();pick('[data-a=prefNight]').click()");
+                await Check("S.look.night && !ring.dir && revealAfter===680","night switch");
+                await Snapshot("settings-night");
+                await ExecuteScript("pick('[data-a=reviewGuide]').click();pick('[data-a=guideNext]').click()");
+                await Snapshot("guide-cards-night");
+                await ExecuteScript("pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();run('night');settleTheme()");
+                await Task.Delay(160);
+                if(preferences.Get("guide")!="complete") throw new Exception("Failed to persist completion");
+                Console.WriteLine("PASS first use, click gating, skip, MM settings, replay, completion and theme");
                 await Check("initialized && !workspace.inert && S.page==='back' && !topDialog() && !gameErrors.keys","initial state");
                 await Check("many('#deck .tile').length===12 && L4.length===93 && DATA.licenses.length===8","catalog");
                 await Check("!document.querySelector('#preview') && !window.startTour && !window.seeSetup","release-only build");
                 await Check("DATA.kb.length===S.keys.data.length && S.pad.maps[0].length===24","settings");
                 Console.WriteLine("PASS desktop runtime, offline interface, native messaging, real key and mod catalogs");
+                await Lesson("pad",5);
+                await Lesson("macro",7);
+                await ExecuteScript("go('pad',{instant:true});S.pad.maps[0][3]='G';renderPad(false);pick('.brand').click();run('reviewGuide/macro');run('guideSkip');toast('')");
+                await Check("S.page==='pad' && S.pad.maps[0][3]==='G' && S.pad.dirty && !appBusy","replay preserves unsaved mapping");
+                await ExecuteScript("discardPad();go('back',{force:true,instant:true});pick('.brand').click()");
+                await Snapshot("settings-seen");
+                await ExecuteScript("run('dismiss')");
+                Console.WriteLine("PASS controller and macro tours, independent skip/replay and preservation of uncommitted edits");
+                await Languages(preferences);
                 for (int night=0;night<=1;night++)
                 {
                     if (night==1)
@@ -81,6 +205,8 @@ internal partial class Studio
                 await ExecuteScript("go('macro');run('macroSave')");
                 await Check("!appBusy&&!S.macro.dirty&&!topDialog()","save macro");
                 if(pad.macros.saved==null||pad.macros.saved.Count==0)throw new Exception("No presets");
+                await ExecuteScript("go('back',{instant:true})");
+                await UpdateScenarios();
                 await ExecuteScript("go('left');run('recommend')");
                 await Check("many('select',topDialog().el).length===18","recommended choices");
                 await ExecuteScript("closeDialog(true);go('look');run('credits');run('license/7')");

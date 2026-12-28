@@ -43,6 +43,9 @@ internal static class DownloadTests
         Assert(Downloader.Prefixes.Length >= 6 && Downloader.Prefixes[0] == "", "direct route + five alternatives");
         Assert(Downloader.Prefixes.Skip(1).All(x => new Uri(x).Scheme == "https"), "non HTTPS mirror");
         Assert(Downloader.Prefixes.Distinct().Count() == Downloader.Prefixes.Length, "duplicate mirror");
+        Assert(Downloader.AppRelease.EndsWith("/v4.11.1/") && Downloader.Release.EndsWith("/v4.11/")
+            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.1/Mimi-mods.exe"
+            && Downloader.SiteAlias == "https://mimi-mods.vercel.app/v4.11.1/Mimi-mods.exe","component versions");
         Console.WriteLine("Manifest, HTTPS fallback routes and component sizes verified.");
     }
 
@@ -141,6 +144,7 @@ internal static class DownloadTests
 
         var emergency = new Downloader(Path.Combine(target, "fallback"), false, progress, CancellationToken.None);
         int sources = 0;
+        bool triedCustomDomain = false;
         emergency.TestSource = (url, offset) =>
         {
             if (url.EndsWith("backrooms-01.bin"))
@@ -150,13 +154,15 @@ internal static class DownloadTests
             }
             if (url.EndsWith("Mimi-mods.exe"))
             {
-                if (!url.StartsWith("https://mimi-mods.vercel.app/")) throw new WebException("exe blocked");
+                if (url == Downloader.SiteApp) triedCustomDomain = true;
+                if (url != Downloader.SiteAlias) throw new WebException("exe blocked");
+                Assert(triedCustomDomain, "custom domain should precede Vercel alias");
                 return File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods.exe"));
             }
             return File.OpenRead(Path.Combine(payload, Path.GetFileName(url)));
         };
         emergency.Run(false);
-        Assert(sources == Downloader.Prefixes.Length, "last mirror not reached");
+        Assert(sources == Downloader.Prefixes.Length && triedCustomDomain, "missing fallback");
 
         var local = new Downloader(Path.Combine(target, "offline"), false, progress, CancellationToken.None);
         local.Offline = payload;
@@ -169,6 +175,40 @@ internal static class DownloadTests
         Console.WriteLine("PASS final mirror, website executable and offline pack volumes.");
     }
 
+    static void Upgrade(string previous,string target)
+    {
+        string app=Path.Combine(target,"Mimi-mods.exe");
+        string current=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Mimi-mods.exe");
+        Assert(!Downloader.CanUpdate(target) && !File.Exists(app+".downloading"), "unexpected starting file");
+        File.Copy(previous,app,true);
+        Assert(Downloader.CanUpdate(target),"wrong original launcher");
+        int count=0;
+        var update=new Downloader(target,false,delegate{},CancellationToken.None);
+        update.TestSource=(url,offset)=>{
+            Assert(url==Downloader.AppRelease+"Mimi-mods.exe" && offset==0,"unexpected update download");
+            count++;
+            return File.OpenRead(current);
+        };
+        update.Run(false);
+        Assert(count==1 && !Downloader.CanUpdate(target) && File.ReadAllBytes(app).SequenceEqual(File.ReadAllBytes(current)),
+            "update should replace the verified executable only");
+        File.Copy(previous,app,true);
+        using(var file=File.Open(app,FileMode.Open,FileAccess.ReadWrite))
+        {
+            byte b=(byte)file.ReadByte();
+            file.Position=0;
+            file.WriteByte((byte)(b^1));
+        }
+        Assert(!Downloader.CanUpdate(target),"modified file should not match the release");
+        var custom=File.ReadAllBytes(app);
+        bool refused=false;
+        try { update.Run(false); }
+        catch(IOException) { refused=true; }
+        Assert(refused && count==1 && custom.SequenceEqual(File.ReadAllBytes(app)), "unknown build was overwritten");
+        File.Copy(current,app,true);
+        Console.WriteLine("PASS 4.11 upgrade, one executable requested, changed binary preserved.");
+    }
+
     public static int Main(string[] args)
     {
         try
@@ -176,6 +216,8 @@ internal static class DownloadTests
             Manifest();
             if (args.Length >= 2 && args[0].Length > 0 && args[1].Length > 0)
                 Volumes(args[0], args[1]);
+            if(args.Length>=3 && args[2].Length>0 && args[1].Length>0 && args[0].Length>0)
+                Upgrade(args[2],args[1]);
             return 0;
         }
         catch (Exception e)
