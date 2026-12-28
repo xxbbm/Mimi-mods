@@ -16,6 +16,9 @@
 *.sys
 *.msi
 *.pack
+*.downloading
+*.lnk
+/.vercel/
 *.pak
 *.vpk
 *.zip

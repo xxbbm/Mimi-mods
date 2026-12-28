@@ -59,6 +59,7 @@ try {
     $restart = 'Binaries/Win64/ue4ss/Mods/MMSRestart'
     [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '.cache\enabled.txt'),[byte[]]@())
     $resources = @(
+        '/define:LAUNCHER','/resource:installer\pack-manifest.txt,Mimi.Parts','installer\Downloader.cs',
         "/resource:$lib,Pad.Client", '/resource:THIRD_PARTY\ViGEm.NET.txt,Pad.License',
         '/resource:resources\backrooms.tsv,Plan', '/resource:resources\keys.ini,Keys48',
         '/resource:resources\styles.xaml,Styles', '/resource:resources\MMSJDY.ico,MMSJDY.AppIcon',
@@ -69,6 +70,11 @@ try {
         '/resource:resources\MMSJDY-Night.ico,Night.ico',
         '/resource:THIRD_PARTY\DawnUI.md,MMSJDY.DawnLicense',
         '/resource:LICENSE,Mimi.License', '/resource:LICENSES\Core-MIT.txt,Mimi.MIT',
+        '/resource:resources\overlays\Backrooms.ico,backrooms.ico',
+        '/resource:resources\overlays\left4dead2.ico,left4dead2.ico',
+        '/resource:resources\overlays\put.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put.png',
+        '/resource:resources\overlays\put2.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put2.png',
+        '/resource:resources\overlays\take.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/take.png',
         '/resource:resources\overlays\ETBGuide.lua,Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua',
         '/resource:resources\overlays\GaiaRifle.lua,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua',
         '/resource:resources\overlays\confirm.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png',

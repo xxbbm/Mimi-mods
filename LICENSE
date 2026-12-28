@@ -3,14 +3,14 @@ Mimi-mods 4.11 · 请勿商用 / Noncommercial use only
 Required Notice: Copyright 2026 xxbbm (米米世界大玉)
 Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)
 
-新版完整应用仅供非商业使用。新增界面、脚本和整合改动采用下列许可。
+新版完整应用仅供非商业使用。新增界面、脚本、安装器、官网和整合改动采用下列许可。
 分发原版或修改版时，请一并提供适用的许可文本和署名。
 此前按 MIT 许可发布的代码继续适用原许可，详见 LICENSES/Core-MIT.txt。
 DawnUI 和 ViGEm.NET 各自的许可与声明见 THIRD_PARTY 目录。
 
-The integrated edition of Mimi-mods, including the new interface, Lua overlays
-and integration changes, is provided under the license below. Code already
-published under the MIT License in commit 770b8108e7d8f3b3886a9643ec2e95d8d98dbb3b
+The license below covers the integrated edition of Mimi-mods, including its
+new interface, Lua overlays, integration changes, installer and website.
+Code published under MIT in commit 770b8108e7d8f3b3886a9643ec2e95d8d98dbb3b
 remains available under that license (LICENSES/Core-MIT.txt). The respective
 notices and terms for DawnUI and ViGEm.NET are included in THIRD_PARTY.
 

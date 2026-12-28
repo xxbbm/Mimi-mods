@@ -142,7 +142,7 @@ internal partial class Studio
         }
     }
 
-    internal sealed class L4Page
+    internal sealed partial class L4Page
     {
         readonly Studio s;
         readonly Grid page = new Grid();
@@ -225,7 +225,8 @@ internal partial class Studio
                 view.heading.Text = l4 ? "求生之路 2" : "逃离后室";
             if (view.subtitle != null)
                 view.subtitle.Text = l4 ? "L E F T   4   D E A D   2" : view.originalSubtitle;
-            window.Title = l4 ? "求生之路 2 · 模组管理器" : "逃离后室 · 模组管理器";
+            window.Title = l4 ? "Mimi-mods · 求生之路 2 模组管理器" : "Mimi-mods · 逃离后室模组管理器";
+            if (l4) view.UpdateDownloadButton();
             if (l4 && !view.started && !window.testing)
             {
                 view.started = true;
@@ -614,6 +615,11 @@ internal partial class Studio
         {
             if (!recommended.IsEnabled || s.busy)
                 return;
+            if (!PackWindow.HasOptional)
+            {
+                OfferDownload();
+                return;
+            }
             int mv = menuState == null ? 0 : int.Parse(menuState[0]);
             var pick = new L4Picker(s, modStates, star == null ? 0 : star.version, mv, star != null && star.ready);
             pick.dialog.ShowDialog();
@@ -887,7 +893,8 @@ internal partial class Studio
         void Buttons()
         {
             Library();
-            clean.IsEnabled = recommended.IsEnabled = !running && supported && root.Length > 0;
+            clean.IsEnabled = !running && supported && root.Length > 0;
+            UpdateDownloadButton();
             refresh.IsEnabled = browse.IsEnabled = !running;
             verify.IsEnabled = !running && root.Length > 0;
             restore.IsEnabled = !running && supported && canRestore;

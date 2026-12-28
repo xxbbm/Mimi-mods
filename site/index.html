@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9fafc">
+  <title>Mimi-mods · 逃离后室模组启动器</title>
+  <meta name="description" content="下载 Mimi-mods 4.11 Windows 安装器。管理逃离后室模组、按键和手柄映射，求生之路 2 模组可单独选装。">
+  <link rel="icon" href="/assets/MMSJDY.png">
+  <link rel="preload" href="/assets/launcher.png" as="image">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/site.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></symbol>
+    <symbol id="win" viewBox="0 0 24 24"><path d="M2 4.8 10.3 3.6v7.5H2zm9.9-1.4L22 2v9.1H11.9zM2 12.7h8.3v7.6L2 19.1zm9.9 0H22V22l-10.1-1.5z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+  <div class="intro" id="top">
+    <header class="wrap">
+      <a class="brand" href="#top" aria-label="Mimi-mods 首页">
+        <img src="/assets/MMSJDY.png" width="41" height="41" alt="">
+        <span>Mimi-mods</span>
+      </a>
+      <nav aria-label="网站导航">
+        <a href="#guide">安装教程</a><a href="#faq">常见问题</a>
+        <a class="code" href="https://github.com/xxbbm/Mimi-mods" rel="noopener" target="_blank">GitHub <svg class="icon"><use href="#out"/></svg></a>
+      </nav>
+    </header>
+    <svg id="waves" aria-hidden="true" viewBox="0 0 1600 420" preserveAspectRatio="none">
+      <defs><linearGradient id="thread" x1="0" x2="1"><stop stop-color="#fe9b63"/><stop offset=".39" stop-color="#ff7d46"/><stop offset=".68" stop-color="#d8a58c"/><stop offset="1" stop-color="#819add"/></linearGradient></defs>
+    </svg>
+    <main class="hero wrap">
+      <div class="copy">
+        <div class="edition"><i></i> MIMI-MODS <span>4.11</span></div>
+        <h1>逃离后室<br>模组启动器<b></b></h1>
+        <p>挑选模组，修改按键，设置手柄映射。<br>安装前预览改动，想撤销也能恢复上一步。</p>
+        <div class="download-line">
+          <a class="dr" href="/Mimi-mods-Setup.exe" download="Mimi-mods-Setup.exe" aria-label="下载 Windows 安装器">
+            <span class="dr-txt"><svg class="icon"><use href="#down"/></svg>下载 Windows 安装器</span>
+            <svg class="dr-ring" width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><circle class="bg" cx="16" cy="16" r="13"/><circle class="fg" cx="16" cy="16" r="13"/></svg>
+            <span class="dr-ok"><svg class="icon"><use href="#tick"/></svg></span>
+          </a>
+          <a class="how" href="#guide">如何安装<svg class="icon"><use href="#chev"/></svg></a>
+        </div>
+        <div class="spec" id="system"><svg class="icon"><use href="#win"/></svg>Windows 10 / 11 · 64 位 <span></span> 仅供非商业使用</div>
+        <div id="receipt" role="status"></div>
+      </div>
+      <div class="showcase">
+        <div class="stage">
+          <img class="keys" src="/assets/caps.png" alt="" width="550" height="340">
+          <button class="screen" aria-label="放大查看启动器界面" aria-haspopup="dialog">
+            <img id="screenImage" src="/assets/launcher.png" width="1200" height="796" alt="逃离后室模组库，含 12 个模组开关">
+            <span class="expand"><svg class="icon"><use href="#expand"/></svg></span>
+          </button>
+          <img class="controller" src="/assets/pad.png" width="550" height="340" alt="">
+        </div>
+        <div class="tabs" role="group" aria-label="切换界面截图">
+          <span class="pill" aria-hidden="true"></span>
+          <button type="button" aria-pressed="true" data-pic="launcher" data-caption="逃离后室模组库，含 12 个模组开关">模组管理</button>
+          <button type="button" aria-pressed="false" data-pic="nav1" data-caption="按键编辑器，支持搜索和组合键">按键设置</button>
+          <button type="button" aria-pressed="false" data-pic="nav2" data-caption="外观设置，支持更换主题、图标和壁纸">外观主题</button>
+          <button type="button" aria-pressed="false" data-pic="nav3" data-caption="求生之路 2 模组库，右侧可下载模组包">求生 2</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <section class="guide" id="guide" aria-labelledby="guideTitle">
+    <div class="wrap guide-grid">
+      <div class="guide-text">
+        <div class="eyebrow"><i></i> 安装教程</div>
+        <h2 id="guideTitle">第一次用，跟着做就好。</h2>
+        <div class="steps" role="group" aria-label="选择步骤查看示意图">
+          <button type="button" aria-pressed="true" data-step="installer">
+            <span class="count">1</span><span><strong>打开下载好的安装器</strong><small>在浏览器的下载记录里，双击 <bdi>Mimi-mods-Setup.exe</bdi>。不需要解压或另下资源包。</small></span>
+          </button>
+          <button type="button" aria-pressed="false" data-step="both">
+            <span class="count">2</span><span><strong>选游戏，点「开始安装」</strong><small>只玩后室直接安装，约 336 MB。也玩《求生之路 2》就打开它旁边的开关，额外下载 2.77 GB。</small></span>
+          </button>
+          <button type="button" aria-pressed="false" data-step="success">
+            <span class="count">3</span><span><strong>打开 Mimi-mods，选模组</strong><small>先退出游戏。确认游戏目录，勾选想用的模组，点「应用并更新」。确认改动后再进入游戏。</small></span>
+          </button>
+        </div>
+      </div>
+      <div class="guide-sample">
+        <img src="/assets/installer.png" loading="lazy" alt="默认只选中逃离后室的安装器" id="stepImage" width="1112" height="1232">
+      </div>
+    </div>
+  </section>
+  <section class="faq wrap" id="faq" aria-labelledby="faqTitle">
+    <div>
+      <div class="eyebrow"><i></i> 使用帮助</div>
+      <h2 id="faqTitle">常见问题</h2>
+      <a class="issue" href="https://github.com/xxbbm/Mimi-mods/issues" target="_blank" rel="noopener">反馈问题 <svg class="icon"><use href="#out"/></svg></a>
+    </div>
+    <div class="acc">
+      <details name="help">
+        <summary>下载中断了，要重新开始吗？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>不用。再次打开安装器，选择上次的安装位置，再点「开始安装」。安装器会检查已有文件，继续下载缺少的部分。连接 GitHub 失败时会自动尝试备用线路。</div>
+      </details>
+      <details name="help">
+        <summary>以后想装《求生之路 2》怎么办？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>在 Mimi-mods 左侧点「求生 2」，再点右边的「下载模组包」。确认后会额外下载约 2.77 GB。你也可以重新打开安装器，选原来的文件夹并打开「求生之路 2」开关，后室资源会自动复用。</div>
+      </details>
+      <details name="help">
+        <summary>需要自己先安装游戏吗？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>需要。这里提供启动器和模组，不包含游戏本体。如果启动器没找到游戏，点右上角的「选择目录」，选中你已安装的游戏文件夹。</div>
+      </details>
+      <details name="help">
+        <summary>装完模组，能恢复原样吗？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>可以撤销上一次后室模组操作。退出游戏，打开「后室」，点击左下角的「恢复上一步」。请保留游戏目录里的备份文件夹。按键配置有单独的「恢复备份」按钮。</div>
+      </details>
+      <details name="help">
+        <summary>安装器打不开或没有开始下载？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>请使用 64 位 Windows 10 或 11，并确认已安装 .NET Framework 4.8。也可以从 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11" target="_blank" rel="noopener">GitHub 发布页</a> 下载同一个安装器。安装器未做代码签名，如遇系统提示，请先核对来源与下方的 SHA-256。<code id="hash">详见 GitHub 发布页</code></div>
+      </details>
+    </div>
+  </section>
+  <footer class="wrap">
+    <div><a class="brand" href="#top"><img src="/assets/MMSJDY.png" alt="" width="32" height="32"><span>Mimi-mods</span></a>
+      <span>米米世界大玉</span></div>
+    <div><span>界面参考 <a href="https://github.com/csuyincs-creator/dawnui" target="_blank" rel="noopener">DawnUI</a> · 清晨方白晓</span>
+      <a href="/notices.txt" target="_blank" rel="noopener">许可与署名</a><span>请勿商用</span></div>
+  </footer>
+  <dialog id="zoom" aria-label="放大查看启动器截图">
+    <form method="dialog"><button aria-label="关闭大图" autofocus>×</button></form>
+    <img alt="启动器界面">
+  </dialog>
+</body>
+</html>

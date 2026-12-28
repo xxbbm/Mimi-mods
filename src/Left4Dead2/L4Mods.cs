@@ -128,7 +128,7 @@ internal partial class Studio
                     throw new InvalidDataException("工坊分区位置不匹配。");
                 if (
                     payloadStart < 4096
-                    || s.Length - payloadStart - 24 != offset
+                    || s.Length + PackWindow.Origin(s) - payloadStart - 24 != offset
                     || tail.ReadInt64() != offset
                     || tail.ReadInt64() != 0x4D4D534A44594C34L
                     || order.Count != 91
@@ -401,7 +401,7 @@ internal partial class Studio
         static void Unpack(Stream archive, string n, string dest)
         {
             var t = files[n];
-            archive.Position = payloadStart + long.Parse(t[5]);
+            archive.Position = payloadStart - PackWindow.Origin(archive) + long.Parse(t[5]);
             long left = long.Parse(t[4]);
             using (var inf = new DeflateStream(archive, CompressionMode.Decompress, true))
             using (var output = File.Open(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None))

@@ -59,7 +59,11 @@ public static partial class DawnUI
         void WallpaperChoice()
         {
             flag = System.IO.Path.Combine(Get<string>("prefDir"), "dawn-no-wallpaper.flag");
-            wallHome = !System.IO.File.Exists(flag);
+            // Start with the clean launcher surface when the optional wallpaper is absent.
+            // Keep the USB edition's preference and any personal background.
+            wallHome =
+                !System.IO.File.Exists(flag)
+                && (LocalAssets.HasOriginal || Get<bool>("custom") || System.IO.File.Exists(flag + ".visible"));
             var panel = (StackPanel)((ScrollViewer)pages[2]).Content;
             switchArt = new Button
             {
@@ -106,6 +110,17 @@ public static partial class DawnUI
             {
                 if (use)
                 {
+                    if (!System.IO.File.Exists(flag + ".visible"))
+                    {
+                        using (
+                            var marker = new System.IO.FileStream(
+                                flag + ".visible",
+                                System.IO.FileMode.CreateNew,
+                                System.IO.FileAccess.Write
+                            )
+                        )
+                            marker.WriteByte(1);
+                    }
                     if (System.IO.File.Exists(flag))
                     {
                         if (System.IO.File.ReadAllText(flag) != "off")

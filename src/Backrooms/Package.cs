@@ -109,10 +109,6 @@ internal static class Package
     internal static Stream Resource(string key)
     {
         Stream stream = Studio.PackWindow.Resource(Assembly.GetExecutingAssembly(), key);
-        if (stream == null && key.StartsWith("Binaries/Win64/ue4ss/Mods/", StringComparison.Ordinal))
-        {
-            stream = LocalAssets.Open(key);
-        }
         Check(stream != null, "缺少安装资源。" + key);
         return stream;
     }

@@ -1,0 +1,427 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Threading;
+
+// Release names, sizes and SHA-256 digests are built into the installer.
+// Mirrors only receive public URLs. They cannot supply a different manifest.
+internal sealed class Downloader
+{
+    internal const string Release = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/";
+    static readonly string[] Prefixes = { "", "https://gh-proxy.com/", "https://gh-proxy.org/" };
+    const string BaseName = "Mimi-4.11-backrooms.pack";
+    const string OptionalName = "Mimi-4.11-l4d2.pack";
+    const string AppName = "Mimi-mods.exe";
+
+    internal sealed class Part
+    {
+        internal readonly string Group,
+            Name,
+            Hash;
+        internal readonly long Length;
+
+        internal Part(string row)
+        {
+            var p = row.Split(' ');
+            Group = p[0];
+            Name = p[1];
+            Length = long.Parse(p[2]);
+            Hash = p[3];
+            if (Length <= 0 || Hash.Length != 64 || Path.GetFileName(Name) != Name)
+                throw new InvalidDataException("安装器信息不完整，请重新下载安装器。");
+        }
+    }
+
+    internal static readonly Part[] All = ReadParts();
+
+    static Downloader()
+    {
+        // The system csc.exe can otherwise target the pre-4.7 TLS defaults.
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+    }
+
+    static Part[] ReadParts()
+    {
+        using (var reader = new StreamReader(typeof(Downloader).Assembly.GetManifestResourceStream("Mimi.Parts")))
+        {
+            var rows = reader.ReadToEnd().Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            var parts = rows.Select(s => new Part(s)).ToArray();
+            if (
+#if !LAUNCHER
+                parts.Count(p => p.Group == "app") != 1
+                ||
+#endif
+                parts.Where(p => p.Group == "backrooms").Sum(p => p.Length) != 333161614L
+                || parts.Where(p => p.Group == "l4d2").Sum(p => p.Length) != 2769116270L
+            )
+                throw new InvalidDataException("安装器信息不完整，请重新下载安装器。");
+            return parts;
+        }
+    }
+
+    internal static long Total(bool includeL4)
+    {
+        return All.Where(p => includeL4 || p.Group != "l4d2").Sum(p => p.Length);
+    }
+
+    readonly Action<long, long, string> report;
+    readonly CancellationToken token;
+    readonly string folder;
+    readonly long total;
+    readonly byte[] buffer = new byte[128 * 1024];
+    readonly Stopwatch sinceReport = Stopwatch.StartNew();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetDiskFreeSpaceEx(string path, out ulong available, out ulong capacity, out ulong free);
+
+    long finished;
+    int preferred;
+
+    internal Downloader(string folder, bool includeL4, Action<long, long, string> report, CancellationToken token)
+    {
+        this.folder = Path.GetFullPath(folder);
+        this.report = report;
+        this.token = token;
+#if LAUNCHER
+        total = All.Where(p => p.Group == "l4d2").Sum(p => p.Length);
+#else
+        total = Total(includeL4);
+#endif
+    }
+
+#if LAUNCHER
+    internal static void AddOptional(Action<long, long, string> report, CancellationToken token)
+    {
+        var d = new Downloader(AppDomain.CurrentDomain.BaseDirectory, true, report, token);
+        d.token.ThrowIfCancellationRequested();
+        d.CheckSpace(d.Remaining("l4d2", OptionalName));
+        d.InstallGroup("l4d2", OptionalName, "求生之路 2 模组");
+    }
+#else
+    internal static void Install(
+        string folder,
+        bool includeL4,
+        Action<long, long, string> report,
+        CancellationToken token
+    )
+    {
+        var download = new Downloader(folder, includeL4, report, token);
+        download.Run(includeL4);
+    }
+
+    internal void Run(bool includeL4)
+    {
+        token.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(folder);
+        long needed = Remaining("backrooms", BaseName) + Remaining("app", AppName);
+        if (includeL4)
+            needed += Remaining("l4d2", OptionalName);
+        CheckSpace(needed);
+        // The app is made available only after all selected resources are complete.
+        InstallGroup("backrooms", BaseName, "后室模组");
+        if (includeL4)
+            InstallGroup("l4d2", OptionalName, "求生之路 2 模组");
+        InstallGroup("app", AppName, "启动器");
+        report(total, total, "安装完成");
+    }
+#endif
+
+    long Remaining(string group, string filename)
+    {
+        string path = Path.Combine(folder, filename);
+        RejectLinks(path);
+        RejectLinks(path + ".downloading");
+        if (File.Exists(path))
+            return 0;
+        long size = All.Where(p => p.Group == group).Sum(p => p.Length);
+        var partial = new FileInfo(path + ".downloading");
+        return Math.Max(0, size - (partial.Exists ? partial.Length : 0));
+    }
+
+    void CheckSpace(long required)
+    {
+        ulong available,
+            capacity,
+            free;
+        if (GetDiskFreeSpaceEx(folder, out available, out capacity, out free) && available < (ulong)required)
+        {
+            string size =
+                required > 1000000000
+                    ? (required / 1e9).ToString("0.00") + " GB"
+                    : Math.Ceiling(required / 1e6) + " MB";
+#if LAUNCHER
+            throw new IOException("启动器所在的盘空间不足，请先腾出约 " + size + " 的可用空间。");
+#else
+            throw new IOException("这里空间不足，还需约 " + size + " 的可用空间。请点「更改位置」换一个盘。");
+#endif
+        }
+    }
+
+    static void RejectLinks(string name)
+    {
+        if (File.Exists(name) && (File.GetAttributes(name) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("这里有同名的文件链接，请换一个空文件夹。");
+    }
+
+    void InstallGroup(string group, string filename, string title)
+    {
+        var parts = All.Where(p => p.Group == group).ToArray();
+        string target = Path.Combine(folder, filename);
+        string stage = target + ".downloading";
+        RejectLinks(target);
+        RejectLinks(stage);
+        long length = parts.Sum(p => p.Length);
+        if (File.Exists(target))
+        {
+            report(finished, total, "正在检查已有的" + title);
+            using (var file = File.OpenRead(target))
+            {
+                if (file.Length == length && parts.All(p => Matches(file, file.Position, p)))
+                {
+                    finished += length;
+                    report(finished, total, "已找到" + title);
+                    return;
+                }
+            }
+            // Do not overwrite an unfamiliar file, including a manually modified build.
+            throw new IOException("这里已有不同版本的 " + filename + "。请换一个文件夹，或先把原文件移走。");
+        }
+
+        using (var output = new FileStream(stage, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            if (output.Length > length)
+                throw new IOException("这里有其他未完成的下载，请换一个文件夹。");
+            CheckSpace(length - output.Length);
+            long start = 0;
+            foreach (var part in parts)
+            {
+                token.ThrowIfCancellationRequested();
+                long saved = Math.Min(part.Length, Math.Max(0, output.Length - start));
+                if (saved == part.Length)
+                {
+                    report(finished, total, "正在检查已有的" + title);
+                    if (!Matches(output, start, part))
+                        saved = 0;
+                }
+                if (saved != part.Length)
+                    Fetch(part, output, start, saved, title);
+                start += part.Length;
+                finished += part.Length;
+                report(finished, total, "正在安装" + title);
+            }
+            output.Flush(true);
+        }
+        File.Move(stage, target);
+    }
+
+    bool Matches(Stream source, long start, Part part)
+    {
+        source.Position = start;
+        using (var sha = SHA256.Create())
+        {
+            long remaining = part.Length;
+            while (remaining > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                int read = source.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                if (read <= 0)
+                    return false;
+                sha.TransformBlock(buffer, 0, read, null, 0);
+                remaining -= read;
+            }
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            return BitConverter.ToString(sha.Hash).Replace("-", "") == part.Hash;
+        }
+    }
+
+    void Fetch(Part part, FileStream output, long start, long saved, string title)
+    {
+        Exception last = null;
+        int first = preferred;
+        for (int attempt = 0; attempt <= Prefixes.Length; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            int line = (first + attempt) % Prefixes.Length;
+            // A final fresh request lets a good origin replace bad partial data.
+            if (attempt == Prefixes.Length)
+                saved = 0;
+            string status = line == 0 ? "正在下载" + title : "正在用备用线路下载" + title;
+            report(finished + saved, total, attempt == 0 ? status : "正在切换下载线路…");
+            try
+            {
+                using (var remote = Open(Prefixes[line] + Release + part.Name, part.Length, ref saved))
+                {
+                    output.Position = start + saved;
+                    while (saved < part.Length)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        int count;
+                        try
+                        {
+                            count = remote.Read(buffer, 0, (int)Math.Min(buffer.Length, part.Length - saved));
+                        }
+                        catch (IOException e)
+                        {
+                            throw new WebException("下载连接中断。", e);
+                        }
+                        if (count <= 0)
+                            throw new WebException("文件下载中断。");
+                        output.Write(buffer, 0, count);
+                        saved += count;
+                        if (sinceReport.ElapsedMilliseconds >= 110)
+                        {
+                            report(finished + saved, total, status);
+                            sinceReport.Restart();
+                        }
+                    }
+                }
+                report(finished + saved, total, "正在检查" + title);
+                if (Matches(output, start, part))
+                {
+                    preferred = line;
+                    return;
+                }
+                saved = 0;
+                last = new InvalidDataException("下载文件校验不一致。");
+            }
+            catch (WebException e)
+            {
+                if (e.Response != null)
+                    e.Response.Dispose();
+                last = e;
+            }
+            token.ThrowIfCancellationRequested();
+        }
+        throw new IOException("暂时连不上下载服务，或文件校验未通过。已保留下载进度，请稍后重试。", last);
+    }
+
+#if INSTALLER_TESTS
+    // Simulate failed connections and damaged files without contacting live mirrors.
+    internal Func<string, long, Stream> TestSource;
+#endif
+
+    Stream Open(string url, long size, ref long saved)
+    {
+#if INSTALLER_TESTS
+        if (TestSource != null)
+            return TestSource(url, saved);
+#endif
+        var req = (HttpWebRequest)WebRequest.Create(url);
+        req.Method = "GET";
+        req.UserAgent = "Mimi-mods-Setup/4.11";
+        req.Timeout = 14000;
+        req.ReadWriteTimeout = 20000;
+        req.MaximumAutomaticRedirections = 6;
+        req.AutomaticDecompression = DecompressionMethods.None;
+        if (saved != 0)
+            req.AddRange(saved);
+        var cancel = token.Register(req.Abort);
+        HttpWebResponse response = null;
+        try
+        {
+            response = (HttpWebResponse)req.GetResponse();
+            if (response.StatusCode == HttpStatusCode.OK)
+                saved = 0;
+            else if (
+                response.StatusCode != HttpStatusCode.PartialContent
+                || response.Headers["Content-Range"] != "bytes " + saved + "-" + (size - 1) + "/" + size
+            )
+                throw new WebException("不支持此下载范围。");
+            if (
+                response.ResponseUri.Scheme != Uri.UriSchemeHttps
+                || (response.ContentLength >= 0 && response.ContentLength != size - saved)
+                || (response.ContentType ?? "").StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            )
+                throw new WebException("服务器没有返回所需文件。");
+            return new ResponseStream(response, cancel);
+        }
+        catch (IOException e)
+        {
+            cancel.Dispose();
+            if (response != null)
+                response.Dispose();
+            throw new WebException("连接下载服务失败。", e);
+        }
+        catch
+        {
+            cancel.Dispose();
+            if (response != null)
+                response.Dispose();
+            throw;
+        }
+    }
+
+    sealed class ResponseStream : Stream
+    {
+        readonly HttpWebResponse response;
+        readonly Stream stream;
+        readonly CancellationTokenRegistration cancel;
+
+        internal ResponseStream(HttpWebResponse response, CancellationTokenRegistration cancel)
+        {
+            this.response = response;
+            this.cancel = cancel;
+            stream = response.GetResponseStream();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                cancel.Dispose();
+                response.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        public override bool CanRead
+        {
+            get { return true; }
+        }
+        public override bool CanSeek
+        {
+            get { return false; }
+        }
+        public override bool CanWrite
+        {
+            get { return false; }
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            return stream.Read(buffer, offset, count);
+        }
+
+        public override long Length
+        {
+            get { return response.ContentLength; }
+        }
+        public override long Position
+        {
+            get { throw new NotSupportedException(); }
+            set { throw new NotSupportedException(); }
+        }
+
+        public override long Seek(long a, SeekOrigin b)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override void SetLength(long a)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] a, int b, int c)
+        {
+            throw new NotSupportedException();
+        }
+    }
+}

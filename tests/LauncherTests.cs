@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Windows;
 
@@ -22,6 +24,10 @@ internal partial class Studio
             throw new Exception("DawnUI navigation is missing");
         if (mods.Count != 12 || L4Mods.order.Count != 91)
             throw new Exception("Unexpected catalog");
+        var offer = (System.Windows.Controls.Button)DawnUI.Field(pages[3].Tag, "recommended");
+        string expected = PackWindow.HasOptional ? "一键安装推荐模组" : "下载模组包";
+        if (System.Windows.Automation.AutomationProperties.GetName(offer) != expected)
+            throw new Exception("Unexpected download offer");
     }
 }
 
@@ -69,7 +75,7 @@ internal static class LauncherTests
         Verify(refused && File.ReadAllText(file).Contains("New=2"), "external edit protection");
     }
 
-    private static void TestMods(string dir, bool paired, bool packOnly)
+    private static void TestMods(string dir, bool paired, bool packOnly, bool baseOnly)
     {
         Verify(Package.Modules.Count == 12 && Package.Files.Count == 88, "backrooms manifest");
         Verify(Package.Owners(new[] { "model", "cn" }).Contains("note"), "compatibility dependency");
@@ -80,6 +86,9 @@ internal static class LauncherTests
                 "ETBGuide/Scripts/main.lua",
                 "GaiaRifle/Scripts/main.lua",
                 "GaiaRifle/Scripts/confirm.png",
+                "GaiaRifle/Scripts/put.png",
+                "GaiaRifle/Scripts/put2.png",
+                "GaiaRifle/Scripts/take.png",
                 "MMSHost/Scripts/main.lua",
                 "MMSHost/enabled.txt",
             }
@@ -111,26 +120,29 @@ internal static class LauncherTests
         Verify(plan.Added == 1 && plan.Removed == 0, "preview install");
         var asset = plan.Work.Single().A;
         string target = GamePath.Inside(dir, asset.Rel);
-        if (paired || packOnly)
+        if (paired || packOnly || baseOnly)
         {
             Verify(LocalAssets.HasOriginal == paired, "4.11 resource detection");
-            if (paired)
-                Package.ValidatePayload(Package.Files.Values);
-            else
+            Package.ValidatePayload(Package.Files.Values);
+            if (baseOnly)
             {
-                Package.ValidatePayload(Package.Files.Values.Where(file => file.Owner != "gaia"));
                 refused = false;
                 try
                 {
-                    Package.ValidatePayload(Package.Files.Values);
+                    Studio.L4Mods.ValidatePayload();
                 }
-                catch (InvalidDataException error)
+                catch (IOException error)
                 {
-                    refused = error.Message == LocalAssets.Help;
+                    refused = error.Message.Contains("求生之路 2");
                 }
-                Verify(refused, "missing overlay never replaced by obsolete data");
+                Verify(refused, "offer to add the optional game");
             }
-            Studio.L4Mods.ValidatePayload();
+            else
+            {
+                Studio.L4Mods.ValidatePayload();
+                using (var data = Studio.PackWindow.Open("L4D2.Files"))
+                    Verify(data.ReadByte() == 0x50 && data.ReadByte() == 0x4B, "L4D2 file offset");
+            }
             manager.Apply(plan, delegate { });
             Verify(Package.Finger(target) == asset.Hash && manager.CanRestore, "verified extraction");
             Verify(manager.Preview(new[] { "fov" }).Work.Count == 0, "idempotent install");
@@ -166,6 +178,57 @@ internal static class LauncherTests
         Verify(refused && File.ReadAllText(target) == "fixture", "foreign file protected");
     }
 
+    // Optional deep check. Stream each entry through SHA-256 without installing
+    // any plugin or executing any file in the pack.
+    private static void TestAllEntries(bool baseOnly)
+    {
+        using (var input = Studio.PackWindow.Open("Files"))
+        using (var zip = new ZipArchive(input, ZipArchiveMode.Read))
+        {
+            foreach (var asset in Package.Files.Values.Where(a => !a.Retired))
+            {
+                using (
+                    var data =
+                        Assembly.GetExecutingAssembly().GetManifestResourceStream(asset.Rel)
+                        ?? zip.GetEntry(asset.Rel).Open()
+                )
+                    Verify(Package.Hash(data) == asset.Hash, asset.Rel);
+            }
+        }
+        if (baseOnly)
+            return;
+        foreach (string table in new[] { "L4D2", "Starry" })
+        {
+            using (var input = Studio.PackWindow.Open(table + ".Files"))
+            using (var zip = new ZipArchive(input, ZipArchiveMode.Read, false, Encoding.UTF8))
+            using (var reader = new StreamReader(Package.Resource(table + ".Hashes")))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    string name = line.Substring(table == "Starry" ? 67 : 65).Replace('\\', '/');
+                    using (var data = zip.GetEntry(name).Open())
+                        Verify(Package.Hash(data) == line.Substring(0, 64), name);
+                }
+            }
+        }
+        for (int i = 1; i <= 2; i++)
+        {
+            using (var data = Studio.PackWindow.Open(i == 1 ? "Menu.Audio" : "Menu.Silent"))
+                Verify(Package.Hash(data) == Studio.L4Menu.Expected(i), "menu " + i);
+        }
+        using (var stream = Studio.PackWindow.OpenPack(Assembly.GetExecutingAssembly().Location))
+        {
+            foreach (var entry in Studio.L4Mods.files.Values)
+            {
+                stream.Position =
+                    Studio.PackWindow.WorkshopOffset - Studio.PackWindow.Origin(stream) + long.Parse(entry[5]);
+                using (var data = new DeflateStream(stream, CompressionMode.Decompress, true))
+                    Verify(Package.Hash(data) == entry[3], entry[2]);
+            }
+        }
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -175,7 +238,9 @@ internal static class LauncherTests
         {
             Package.Load();
             TestKeys(root);
-            TestMods(root, args.Contains("--paired"), args.Contains("--pack-only"));
+            TestMods(root, args.Contains("--paired"), args.Contains("--pack-only"), args.Contains("--base-only"));
+            if (args.Contains("--all-files"))
+                TestAllEntries(args.Contains("--base-only"));
             var app = new Application();
             Studio.Setup();
             var window = new Studio(root, true);
