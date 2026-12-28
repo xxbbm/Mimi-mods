@@ -20,6 +20,8 @@ export function delivery(request, enabled) {
   const pack = file!==offline
   const useCDN = enabled===true || enabled==='1' ||
     (enabled==='backrooms' && (file===offline || file.startsWith('backrooms-')))
+  if (!pack && query.get('mode')==='routes')
+    return Response.json({r2:useCDN},{headers})
   // Avoid probing GitHub twice. A disabled route is left out of the installer's shortlist.
   if (pack && !useCDN) return new Response(null,{status:204,headers})
   const target = (useCDN ? cdn : github) + (pack ? 'v4.11/' : 'v4.11.2.3/') + file

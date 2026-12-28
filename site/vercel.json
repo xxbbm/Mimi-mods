@@ -34,7 +34,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz https://dl.pwpxx.top; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }
       ]
     }
   ]

@@ -29,6 +29,15 @@ test('offline ZIP uses GitHub until the matching object is ready',()=>{
     assert.equal(r.headers.get('Location'),(enabled?'https://dl.pwpxx.top':'https://github.com/xxbbm/Mimi-mods')+'/releases/download/v4.11.2.3/'+file)
   }
 })
+test('website learns only whether its fixed private-bucket download path is enabled',async()=>{
+  const file='Mimi-mods-4.11.2.3-Backrooms-Offline.zip'
+  for (const mode of ['backrooms','1','0',undefined,'false']){
+    const response=delivery(new Request(url+file+'&mode=routes'),mode)
+    assert.equal(response.status,200)
+    assert.deepEqual(await response.json(),{r2:['backrooms','1'].includes(mode)})
+    assert.equal(response.headers.get('cache-control'),'no-store')
+  }
+})
 test('only the release artifact allowlist can be requested',()=>{
   for(const v of ['','https://example.org','..%2Fbackrooms-01.bin','l4d2-01.bin%0a','l4d2-29.bin','backrooms-05.bin','l4d2-00.bin','l4d2-10.bin&file=l4d2-02.bin','Mimi-mods.exe']) {
     const r=delivery(new Request(url+v),true)

@@ -10,7 +10,7 @@
 .\build.ps1 -Test
 .\installer\Build-Setup.ps1 -Test -GuideTest
 .\support\Build-Report.ps1 -Test
-node --test tests/UpdateRelay.mjs tests/Delivery.mjs tests/OfflineDownload.mjs
+node --test tests/UpdateRelay.mjs tests/Delivery.mjs tests/OfflineDownload.mjs tests/R2Delivery.mjs
 .\installer\Build-Offline.ps1 -Volumes .\.cache\volumes
 .\installer\Stage-Release.ps1 -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe -PreviousUpdate .\.cache\v4.11.1\Mimi-mods.exe -Previous4121 .\.cache\v4.11.2.1\Mimi-mods.exe -Previous4122 .\.cache\v4.11.2.2\Mimi-mods.exe
 ```
@@ -70,11 +70,31 @@ Windows 安装器、启动器补下载和用户确认后的更新下载共用 `D
 
 ## 可选的文件加速
 
+### Cloudflare R2
+
+安装器和启动器补下载通过官网预留的分卷入口测速，GitHub 直连与原有 12 条镜像保留。官网「试试多线路下载」只在用户选择保存位置后测速，从支持浏览器分段读取的 5 条镜像和已启用的 R2 线路中择优。每条线路试读 64 KiB，同时最多 4 条。未启用 R2 或查询不到配置时继续使用镜像。
+
+1. 使用独立的私有 R2 Standard 存储桶，关闭公开访问。先检查账户的剩余额度和 Workers Free 计划。R2 按账户合计，超过免费额度会计费。
+2. 用 Node.js 20 或更高版本运行下方命令。第二个目录需包含已发布的完整 ZIP。准备程序会核对分卷和 ZIP 的 SHA-256，生成 34 个对象的本机清单及下载脚本。两个 ZIP 片段按需合并成一个下载，支持跨片段断点续传。更换版本时需同步更新准备程序内的 ZIP 版本、大小和摘要。
+
+~~~powershell
+node distribution/prepare-r2.mjs .\.cache\volumes .\bin .\.cache\delivery
+~~~
+
+3. 按 upload-local.json 的文件名上传 32 个分卷和 split 目录中的两个 ZIP 片段到桶根目录。清单包含本机路径，禁止公开上传。Cloudflare Pages Direct Upload 仅部署 pages 目录中的两个文件。用 PACKS 绑定私有桶，绑定变动后重新部署。给 Pages 设置下载子域名 dl.pwpxx.top，现有官网保留在 Vercel。
+4. 在启用前，核验每个 HTTPS 文件的摘要、长度、206 响应、跨域访问和断点续传。每次公开请求最多读取两个对象。保留 Workers Free 的每日配额并核对同账户其他使用量，避免其他服务消耗 R2 剩余额度。详见 [R2 计价](https://developers.cloudflare.com/r2/pricing/) 和 [Pages 请求限制](https://developers.cloudflare.com/pages/functions/pricing/)。
+   在仓库根目录运行 `node distribution/verify-r2.mjs .\.cache\delivery`，会从下载域名读取全部文件并核对 SHA-256 和范围响应。只验证后室和离线 ZIP 时追加 `--backrooms`。全量验证要接收约 3.45 GB 数据，不会改动线上配置。
+5. 验证通过后按下方配置 Vercel 开关。未通过时保持关闭。回退时先关闭开关并重新部署官网，确认原有下载正常，再考虑移除下载域名和绑定。
+
+### 下载入口和开关
+
 官网直接提供安装器、启动器、小补丁和排查工具。完整离线包默认从 GitHub Releases 下载。资源地址 `/dist/v4.11/<分卷名>` 默认返回 204，安装器跳过未配置的线路，继续使用 GitHub 和镜像。函数仅接受指定的文件名，不代理任意网址。
 
 在支持文件保存接口的浏览器里，「更多下载」下方还提供多线路下载。它只在用户选择保存位置后才请求镜像，不发送账户或来源信息。打包脚本会根据本次离线 ZIP 生成同源的 `offline-4.11.2.3.json`。浏览器每收到 4 MiB 就检查 SHA-256，通过后才写入临时文件。慢速、连接中断、异常范围和内容错误都会尝试下一条线路。请保留网页直到保存完成。取消或关页后不支持跨会话续传，长时间断网时更推荐 Windows 安装器。
 
-流量有限时，可只上传四个后室分卷和本版完整离线包，验证这些文件后将 `MIMI_CDN_READY` 设为 `backrooms`。求生 2 的 28 个分卷仍走 GitHub 和镜像。完整包地址包含版本号，每次发布前都必须重新验证，未上传时请先关闭该配置。建议配置用量告警、月流量限制并关闭自动充值。
+流量有限时，可只上传四个后室分卷和本版完整离线包，验证这些文件后将 `MIMI_CDN_READY` 设为 `backrooms`。求生 2 的 28 个分卷仍走 GitHub 和镜像。完整包地址包含版本号，每次发布前都必须重新验证，未上传时请先关闭该配置。
+
+当前版本的 34 个 Standard 对象合计约 3.44 GB。单独使用这条只读线路时，按 Workers Free 每天 10 万次请求、每次最多两次 R2 读取估算，31 天约 620 万次读取，低于 R2 Standard 每月 1000 万次免费读取额度。其他项目、管理操作和新版本资源也会占用同一账户的额度。不要公开桶或开启 r2.dev。用量提醒只发通知，[Workers 支出限制](https://developers.cloudflare.com/workers/platform/spend-management/)不覆盖 R2。不能接受超额计费时，请保持 R2 未开通。
 
 如已配置对象存储和 CDN，将 32 个原始分卷放在 `https://dl.pwpxx.top/releases/download/v4.11/`，完整离线包放在同域名的 `/releases/download/v4.11.2.3/`。先逐个核对 HTTPS、SHA-256、Range 断点续传响应和流量预算，再将 Vercel 环境变量 `MIMI_CDN_READY` 设为 `1` 并重新部署。函数只做 307 跳转，文件流量直接走下载域名。删除该变量并重新部署即可恢复默认路径。
 

@@ -1,0 +1,71 @@
+// Usage: node distribution/prepare-r2.mjs <v4.11 volumes> <release files> <staging directory>
+// Never upload the staging directory as a whole. Only pages/ and the named R2 objects are public.
+import {createHash} from 'node:crypto'
+import {createReadStream, createWriteStream} from 'node:fs'
+import {lstat, readFile, writeFile, mkdir} from 'node:fs/promises'
+import {join, resolve} from 'node:path'
+import {pipeline} from 'node:stream/promises'
+import assert from 'node:assert/strict'
+
+const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
+if (!volumes || !release || !out) throw Error('Expected three paths')
+const version='4.11.2.3'
+const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
+const expectedZip='d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa'
+const expectedSize=340924486
+const boundary=160*1024*1024
+const pieces=join(out,'split'), pages=join(out,'pages')
+await mkdir(pieces,{recursive:true})
+await mkdir(pages,{recursive:true})
+const catalog={}, uploads=[]
+async function check(path, length, digest) {
+  const stat=await lstat(path)
+  assert.ok(stat.isFile() && stat.size===length, path)
+  const sha=createHash('sha256')
+  for await(const chunk of createReadStream(path,{highWaterMark:1024*1024})) sha.update(chunk)
+  const actual=sha.digest('hex')
+  if (digest) assert.equal(actual,digest,path)
+  return actual
+}
+const manifest=await readFile(new URL('../installer/pack-manifest.txt',import.meta.url),'utf8')
+const files=manifest.trim().split(/\r?\n/)
+assert.equal(files.length,32)
+for (const row of files) {
+  const [game,key,count,hex]=row.trim().split(/\s+/)
+  assert.match(key,/^(backrooms-0[1-4]|l4d2-(0[1-9]|1[0-9]|2[0-8]))\.bin$/)
+  assert.ok(key.startsWith(game+'-'))
+  const size=Number(count),path=join(volumes,key)
+  const sha=await check(path,size,hex.toLowerCase())
+  catalog['/releases/download/v4.11/'+key]={size,sha,chunks:[[key,size]]}
+  uploads.push({key,size,sha,path})
+}
+assert.equal(Object.keys(catalog).length,32)
+const zip=join(release,archive)
+await check(zip,expectedSize,expectedZip)
+const chunks=[]
+const combined=createHash('sha256')
+for (const [start,end] of [[0,boundary-1],[boundary,expectedSize-1]]) {
+  const key=archive+'.00'+(chunks.length+1),path=join(pieces,key),size=end-start+1
+  const hash=createHash('sha256')
+  for await(const data of createReadStream(zip,{start,end,highWaterMark:1024*1024}))hash.update(data)
+  try{await pipeline(createReadStream(zip,{start,end}),createWriteStream(path,{flags:'wx'}))}
+  catch(err){if(err.code!=='EEXIST')throw err}
+  const sha=await check(path,size,hash.digest('hex'))
+  for await(const buf of createReadStream(path,{highWaterMark:1024*1024}))combined.update(buf)
+  chunks.push([key,size])
+  uploads.push({key,size,sha,path})
+}
+assert.equal(combined.digest('hex'),expectedZip)
+catalog['/releases/download/v'+version+'/'+archive]={size:expectedSize,sha:expectedZip,chunks}
+assert.equal(uploads.reduce((sum,u)=>sum+u.size,0),3443202370)
+await writeFile(join(out,'upload-local.json'),JSON.stringify(uploads,null,2))
+await writeFile(join(out,'catalog.json'),JSON.stringify(catalog,null,2))
+console.log('Validated',uploads.length,'private objects,',Object.keys(catalog).length,'download paths, 3443202370 bytes')
+if (!process.argv.includes('--objects-only')) {
+  const handler=await readFile(new URL('./download-worker.mjs',import.meta.url),'utf8')
+  const marker='/* RELEASE_FILES */ {}'
+  assert.ok(handler.includes(marker))
+  await writeFile(join(pages,'_worker.js'),handler.replace(marker,JSON.stringify(catalog)))
+  await writeFile(join(pages,'404.html'),'<!doctype html><title>Not found</title>')
+  console.log('Ready for Cloudflare Pages direct upload')
+}

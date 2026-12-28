@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {transfer, file, version, checkIndex} from '../site/offline.mjs'
+import {transfer, file, version, checkIndex, routeOrder} from '../site/offline.mjs'
+import {setTimeout as delay} from 'node:timers/promises'
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const bytes = Buffer.from('1234567890abcdefg')
@@ -20,7 +21,7 @@ test('same-origin versioned checksum index and mirror CSP',()=>{
   assert.ok(web.includes(file) && web.includes('src="/offline.mjs"') && web.includes(version))
   const config = JSON.parse(readFileSync(new URL('../site/vercel.json',import.meta.url)))
   const policy = config.headers.at(-1).headers.find(v=>v.key==='Content-Security-Policy').value
-  assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz;"))
+  assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz https://dl.pwpxx.top;"))
 })
 test('a corrupt block and a stalled mirror cannot replace the verified prefix',async()=>{
   const written=[], attempts=[], urls=[]
@@ -81,4 +82,47 @@ test('clean transfer checks fragments across multiple network reads',async()=>{
   }}))
   await transfer(index,{write:data=>written.push(Buffer.from(data))},new AbortController().signal,()=>{},request)
   assert.deepEqual(Buffer.concat(written),bytes)
+})
+const dl='https://dl.pwpxx.top/releases/download/v'+version+'/'+file
+function race(mode) {
+  let active=0,peak=0
+  const calls=[]
+  const request=async (url,opts)=>{
+    peak=Math.max(++active,peak)
+    calls.push(url)
+    try {
+      if(url===dl && mode==='down')return new Response(null,{status:503})
+      if(url===dl && mode==='wrong')return new Response('bad',{status:200})
+      await delay((url===dl)===(mode==='fast') ? 1 : 45,null,{signal:opts.signal})
+      return new Response(new Uint8Array(65536),{status:206,headers:{'Content-Range':'bytes 0-65535/340924486'}})
+    }finally{active--}
+  }
+  return {run:async(signal)=>routeOrder({size:340924486},signal,mode!=='off',request,()=>0),peak:()=>peak,calls}
+}
+test('R2 takes part only when enabled, quick and slow paths win on merit',async()=>{
+  for(const mode of ['off','fast','slow','down','wrong']){
+    const mock=race(mode),order=await mock.run(new AbortController().signal)
+    assert.equal(mock.peak(),4)
+    assert.equal(mock.calls.includes(dl),mode!=='off')
+    assert.equal(order[0]===dl,mode==='fast')
+    assert.equal(order.includes(dl),['fast','slow'].includes(mode))
+    assert.equal(new Set(order.filter(u=>u!==dl)).size,5)
+  }
+})
+test('R2 dropout resumes on a mirror at the last good block, and cancellation stops a race',async()=>{
+  const mock=race('fast'), order=await mock.run(new AbortController().signal)
+  const saved=[],attempts=[]
+  const request=async (url,opts)=>{
+    attempts.push([url,opts.headers.Range])
+    if(url===dl) return reply(bytes.subarray(0,8))
+    return reply(bytes.subarray(5),5)
+  }
+  await transfer(index,{write:v=>saved.push(Buffer.from(v))},new AbortController().signal,()=>{},request,()=>0,order)
+  assert.deepEqual(attempts,[[dl,'bytes=0-16'],[order[1],'bytes=5-16']])
+  assert.deepEqual(Buffer.concat(saved),bytes)
+  const c=new AbortController(),probe=race('slow'),pending=probe.run(c.signal)
+  c.abort()
+  await assert.rejects(pending,{name:'AbortError'})
+  assert.ok(probe.calls.length<=4)
+  await assert.rejects(transfer(index,null,c.signal,()=>{},request,()=>0,['https://example.net']),/Invalid route/)
 })
