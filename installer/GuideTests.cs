@@ -101,6 +101,8 @@ internal sealed partial class Setup
         Verify(!c.Button("Replay").IsEnabled, "do not change install flow during download");
         c.Press("English");c.Press("PrefsClose");
         Verify(c.Label("Status").Text=="Downloading Left 4 Dead 2 mods","translate progress");
+        c.Progress(951000000L,Downloader.Total(true),"备用线路 4 · 求生之路 2 模组  ·  8.2 MB/s");
+        Verify(c.Label("Status").Text=="Mirror 4 · Left 4 Dead 2 mods  ·  8.2 MB/s","translated mirror speed");
         c.Press("Settings");c.Press("Simplified");c.Press("PrefsClose");
         c.stop.Dispose();c.stop=null;c.Find<CheckBox>("Shortcut").IsChecked=false;
         c.Complete();await c.Take("success",2);

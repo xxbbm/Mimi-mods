@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {transfer, file, version, checkIndex} from '../site/offline.mjs'
+
+const hash = data => createHash('sha256').update(data).digest('hex')
+const bytes = Buffer.from('1234567890abcdefg')
+const chunk = 5
+const index = {file, size:bytes.length, block:chunk, hashes:[0,5,10,15].map(i=>hash(bytes.subarray(i,i+chunk)))}
+function reply(body,offset=0) {
+  return new Response(body,{status:206,headers:{'Content-Range':'bytes '+offset+'-16/17'}})
+}
+test('same-origin versioned checksum index and mirror CSP',()=>{
+  const good = {file, size:340900000, block:4194304, hashes:Array(82).fill(hash(bytes))}
+  assert.equal(checkIndex(good),good)
+  for (const change of [{file:'custom.zip'},{size:-1},{block:0},{hashes:[]},{hashes:Array(82).fill('invalid')}])
+    assert.throws(()=>checkIndex({...good,...change}))
+  const web = readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
+  assert.ok(web.includes(file) && web.includes('src="/offline.mjs"') && web.includes(version))
+  const config = JSON.parse(readFileSync(new URL('../site/vercel.json',import.meta.url)))
+  const policy = config.headers.at(-1).headers.find(v=>v.key==='Content-Security-Policy').value
+  assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc;"))
+})
+test('a corrupt block and a stalled mirror cannot replace the verified prefix',async()=>{
+  const written=[], attempts=[], urls=[]
+  const request=async(url,options)=>{
+    assert.equal(options.credentials,'omit')
+    assert.equal(options.redirect,'error')
+    assert.equal(options.referrerPolicy,'no-referrer')
+    assert.ok(url.endsWith('/https://github.com/xxbbm/Mimi-mods/releases/download/v'+version+'/'+file))
+    urls.push(url)
+    attempts.push(options.headers.Range)
+    if (attempts.length===1) return reply(Buffer.from('12345xxxxx'))
+    if (attempts.length===2) return reply(bytes.subarray(5,12),5)
+    return reply(bytes.subarray(10),10)
+  }
+  await transfer(index,{write:block=>written.push(Buffer.from(block))},
+    new AbortController().signal,()=>{},request,()=>0)
+  assert.deepEqual(attempts,['bytes=0-16','bytes=5-16','bytes=10-16'])
+  assert.equal(new Set(urls).size,3)
+  assert.deepEqual(Buffer.concat(written),bytes)
+})
+test('HTTP 429, bad range, unexpected 200 and a write failure never produce success',async()=>{
+  let attempts=0,writes=0
+  const request=async()=>[new Response(null,{status:429}),reply(bytes,2),new Response(bytes)][attempts++]
+  await assert.rejects(transfer(index,{write:()=>writes++},new AbortController().signal,()=>{},request))
+  assert.equal(attempts,3)
+  assert.equal(writes,0)
+  attempts=0
+  await assert.rejects(transfer(index,{write:()=>{throw Error('Disk unavailable')}},
+    new AbortController().signal,()=>{},async()=>{attempts++;return reply(bytes)}),/Disk unavailable/)
+  assert.equal(attempts,1)
+})
+test('cancel during a download does not contact another host',async()=>{
+  let n=0
+  const stop=new AbortController()
+  const request=async()=>{n++;return reply(bytes)}
+  await assert.rejects(transfer(index,{write:()=>stop.abort()},stop.signal,()=>{},request),{name:'AbortError'})
+  assert.equal(n,1)
+})
+test('clean transfer checks fragments across multiple network reads',async()=>{
+  const written=[]
+  const request=async()=>reply(new ReadableStream({start(c){
+    for(const b of bytes)c.enqueue(Uint8Array.of(b))
+    c.close()
+  }}))
+  await transfer(index,{write:data=>written.push(Buffer.from(data))},new AbortController().signal,()=>{},request)
+  assert.deepEqual(Buffer.concat(written),bytes)
+})

@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Threading;
+using System.Threading.Tasks;
 
 internal static class DownloadTests
 {
@@ -43,8 +45,8 @@ internal static class DownloadTests
         Assert(Downloader.Prefixes.Length >= 6 && Downloader.Prefixes[0] == "", "direct route + five alternatives");
         Assert(Downloader.Prefixes.Skip(1).All(x => new Uri(x).Scheme == "https"), "non HTTPS mirror");
         Assert(Downloader.Prefixes.Distinct().Count() == Downloader.Prefixes.Length, "duplicate mirror");
-        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.1/") && Downloader.Release.EndsWith("/v4.11/")
-            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.1/Mimi-mods.exe"
+        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.2/") && Downloader.Release.EndsWith("/v4.11/")
+            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.2/Mimi-mods.exe"
             && Downloader.SitePack == "https://mimi.pwpxx.top/dist/v4.11/","component versions");
         int sample=Downloader.SampleSize;
         double fast=Downloader.Estimate(100663296,sample,1200,32);
@@ -62,12 +64,119 @@ internal static class DownloadTests
         Assert(Downloader.Candidates(5,new[]{-1,5,1},false).SequenceEqual(new[]{5,-1,1,0,2,3,4,5}),"sticky source and enabled CDN");
         Assert(Downloader.Candidates(0,new int[0],false).SequenceEqual(new[]{0,1,2,3,4,5,0}),"failed probes still try all mirrors");
         Assert(Downloader.Candidates(-2,new[]{-2,0},true).Contains(-1) &&
-               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.1/Mimi-mods.exe","site alias fallback");
+               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.2/Mimi-mods.exe","site alias fallback");
         var canceled=new CancellationToken(true);
         try { Downloader.Fastest("invalid","invalid",100663296,canceled); throw new Exception("expected cancellation"); }
         catch(OperationCanceledException) { }
         Console.WriteLine("PASS speed scoring, source order, unavailable routes and cancellation.");
         Console.WriteLine("Manifest, HTTPS fallback routes and component sizes verified.");
+    }
+
+    static void Scheduling()
+    {
+        Assert(Downloader.ValidRange(HttpStatusCode.OK,null,100,0) &&
+            !Downloader.ValidRange(HttpStatusCode.OK,null,100,10) &&
+            Downloader.ValidRange(HttpStatusCode.PartialContent,"bytes 10-99/100",100,10) &&
+            !Downloader.ValidRange(HttpStatusCode.PartialContent,"bytes 0-99/100",100,10) &&
+            !Downloader.ValidRange(HttpStatusCode.NoContent,null,100,0),"do not clobber a prefix on a full or stale response");
+        Assert(!Downloader.Slow(4096,5999,10000000) && Downloader.Slow(4096,6000,10000000),
+            "short pauses or a few KB per second");
+        Assert(!Downloader.Slow(6*128*1024,6000,10000000) && !Downloader.Slow(4000,6100,900),
+            "finish a healthy or nearly completed transfer");
+        Assert(Downloader.Rate(3300,1000).EndsWith(" KB/s") &&
+               Downloader.Rate(2*1024*1024,1000).EndsWith(" MB/s"),"download rate units");
+        var hosts = new[]{0,1,2,3,4,5};
+        var costs = new[]{10.0,10.4,10.9,11.4,20,Double.PositiveInfinity};
+        int[] hits = new int[hosts.Length];
+        for (int i=0;i<100;i++)
+            hits[Downloader.Balance(hosts,costs,(i+.5)/100)[0]]++;
+        Assert(hits.SequenceEqual(new[]{25,25,25,25,0,0}),"spread comparable hosts only");
+        var utc = DateTimeOffset.UtcNow;
+        Assert(Downloader.RetrySeconds(429,"120",utc)==120 &&
+               Downloader.RetrySeconds(503,utc.AddMinutes(2).ToString("R"),utc)==120 &&
+               Downloader.RetrySeconds(429,"bad",utc)==45 &&
+               Downloader.RetrySeconds(500,"123",utc)==0, "server retry delay");
+        long ms=0;
+        var d = new Downloader(Path.GetTempPath(),false,delegate{},CancellationToken.None);
+        d.TestClock = () => ms;
+        int active=0, seen=0;
+        d.TestProbe=(route,cancel) => {
+            Assert(Interlocked.Increment(ref active)<=Downloader.ProbeLimit,"probe fan-out");
+            try
+            {
+                lock(hits) seen |= 1 << (route+1);
+                Thread.Sleep(12);
+                return route==-1?Double.PositiveInfinity:route==4?100:500;
+            }
+            finally { Interlocked.Decrement(ref active); }
+        };
+        var order = d.Measure(Downloader.All[0], CancellationToken.None);
+        Assert(order.Length==6 && order[0]==4 && seen==127 && active==0,"visit all routes including mirror 4");
+        d.PauseRoute(4,120);
+        seen=0;
+        ms=119000;
+        Assert(!d.Measure(Downloader.All[0], CancellationToken.None).Contains(4) && seen==95,
+            "busy source excluded even from probes");
+        ms=122000;
+        Assert(d.Available(4),"expired backoff");
+        Console.WriteLine("PASS bounded probes, fast mirror 4, near-tie spread, 429/503 cooldown and speed thresholds.");
+    }
+
+    sealed class TimedStream : MemoryStream
+    {
+        readonly Action advance;
+        public TimedStream(byte[] data,long offset,Action advance) : base(data,false)
+        {
+            Position=offset;
+            this.advance=advance;
+        }
+        public override int Read(byte[] buffer,int start,int count)
+        {
+            advance();
+            return base.Read(buffer,start,Math.Min(4096,count));
+        }
+    }
+
+    // Real file writes and SHA checks with a virtual transfer clock. No public
+    // mirrors, game folders, accounts or network connections are used here.
+    static void Congestion()
+    {
+        byte[] data = new byte[256*1024];
+        new Random(4122).NextBytes(data);
+        string sha;
+        using(var h=SHA256.Create()) sha=BitConverter.ToString(h.ComputeHash(data)).Replace("-","");
+        var part=new Downloader.Part("backrooms backrooms-01.bin "+data.Length+" "+sha);
+        var path=Path.Combine(Path.GetTempPath(),"Mimi-net-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        try
+        {
+            Parallel.For(0,100,new ParallelOptions{MaxDegreeOfParallelism=12},client=>
+            {
+                int calls=0;
+                long ms=0;
+                bool allSlow=(client%10==0);
+                var d=new Downloader(path,false,delegate{},CancellationToken.None);
+                d.TestClock=()=>ms;
+                d.TestSource=(url,offset)=>
+                {
+                    int n=calls++;
+                    Assert(offset==4096*n,"must preserve every slow prefix when switching");
+                    if(allSlow && n==7)
+                        Assert(url==Downloader.Prefixes[2]+Downloader.Release+part.Name,"best sustained slow route");
+                    Assert(n<8,"unbounded retries");
+                    int delay=allSlow ? (n==3?6050:11000) : n<2?6250:1;
+                    return new TimedStream(data,offset,()=>ms+=delay);
+                };
+                string location=Path.Combine(path,"test-"+client+".part");
+                using(var output=new FileStream(location,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose))
+                {
+                    d.Fetch(part,output,0,0,"test");
+                    Assert(calls==(allSlow ? 8 : 3) && output.Length==data.Length,"bounded completion");
+                }
+            });
+            Console.WriteLine("PASS 100 simulated installs (up to 12 parallel), two slow routes, all slow, exact offsets and final hashes.");
+        }
+        finally { Directory.Delete(path); }
     }
 
     static void Volumes(string payload, string target)
@@ -236,6 +345,8 @@ internal static class DownloadTests
         try
         {
             Manifest();
+            Scheduling();
+            Congestion();
             if (args.Length >= 2 && args[0].Length > 0 && args[1].Length > 0)
                 Volumes(args[0], args[1]);
             if(args.Length>=3 && args[2].Length>0 && args[1].Length>0 && args[0].Length>0)

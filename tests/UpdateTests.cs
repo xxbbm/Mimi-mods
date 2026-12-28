@@ -43,7 +43,7 @@ internal static class UpdateTests
             byte[] payload=Metadata("v"+version,digest,setup.Length);
             var latest=ReleaseUpdate.Parse(payload);
             Require(latest.Ready&&!latest.Newer && latest.Number==ReleaseUpdate.Current,"same version");
-            Require(ReleaseUpdate.Parse(Metadata("v4.11.2.2",digest,1)).Newer,"four part revision");
+            Require(ReleaseUpdate.Parse(Metadata("v4.11.2.3",digest,1)).Newer,"four part revision");
             Require(!ReleaseUpdate.Parse(Metadata("v4.11.2",digest,1)).Newer,"old three part tag");
             Require(ReleaseUpdate.Check(u=>u==ReleaseUpdate.Alias+"api/latest"?payload:new byte[0],new Version(4,11,1,0)).Number==latest.Number,"Vercel alias check");
             Require(latest.Routes().Contains(ReleaseUpdate.Alias+ReleaseUpdate.Installer),"Vercel alias installer");

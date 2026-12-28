@@ -27,7 +27,7 @@ function showPreferences(){
  </div>
  <h3 class="prefSection">新手教程</h3>
  <div class="prefBox">${Object.entries(lessonInfo).map(([id,lesson])=>`<div class="prefGuide"><div><h3>${lesson.title}</h3><p>${lesson.summary}</p></div>${B(lessonState[id]?'重看教程':'查看教程',id==='back'?'reviewGuide':'reviewGuide/'+id,S.page===id?'primary':'secondary')}</div>`).join('')}</div>
- <div class="prefFoot"><span>Mimi-mods　4.11.2.1</span>${environment.updates?.button()||''}${B('许可与署名','credits','bare')}</div>`;
+ <div class="prefFoot"><span>Mimi-mods　4.11.2.2</span>${environment.updates?.button()||''}${B('许可与署名','credits','bare')}</div>`;
  dialog('设置',body,'',{w:372,layer:'prefsLayer',cls:'preferences'});
 }
 function slidePreference(button,i){

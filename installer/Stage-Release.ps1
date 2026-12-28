@@ -1,6 +1,12 @@
 [CmdletBinding()]
-param([string]$PreviousLauncher,[string]$PreviousUpdate)
+param([string]$PreviousLauncher,[string]$PreviousUpdate,[string]$Previous4121)
 $ErrorActionPreference='Stop'
+if ($Previous4121) {
+    $Previous4121=(Resolve-Path -LiteralPath $Previous4121).Path
+    if ((Get-FileHash -LiteralPath $Previous4121 -Algorithm SHA256).Hash -cne '7BE9A4FB73E7653A04D350E3D04A1AE86BA0B2D726044DD88162C761BC838CAC') {
+        throw 'Expected the released Mimi-mods 4.11.2.1 executable.'
+    }
+}
 if ($PreviousUpdate) {
     $PreviousUpdate=(Resolve-Path -LiteralPath $PreviousUpdate).Path
     if ((Get-FileHash -LiteralPath $PreviousUpdate -Algorithm SHA256).Hash -cne '2F595310FCDC5A052CAE0AF909DABE9121AF4A3849363577CD051C0C0C72DA67') {
@@ -17,7 +23,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $setup=Get-Item -LiteralPath bin\Mimi-mods-Setup.exe
     $app=Get-Item -LiteralPath bin\Mimi-mods.exe
-    $version='4.11.2.1'
+    $version='4.11.2.2'
     if ($setup.VersionInfo.FileVersion -ne $version -or $app.VersionInfo.FileVersion -ne $version) {
         throw 'Unexpected product version.'
     }
@@ -41,7 +47,7 @@ try {
     [IO.File]::WriteAllText($hashes,($sums -join [char]10)+[char]10,[Text.Encoding]::ASCII)
     $web=Join-Path (Get-Location).Path ".cache\www-$version"
     New-Item -ItemType Directory -Path (Join-Path $web 'assets') -Force | Out-Null
-    foreach($file in 'index.html','style.css','site.js','vercel.json'){
+    foreach($file in 'index.html','style.css','site.js','offline.mjs','vercel.json'){
         Copy-Item -LiteralPath (Join-Path 'site' $file) -Destination $web -Force
     }
     $api=New-Item -ItemType Directory -Path (Join-Path $web 'api') -Force
@@ -60,6 +66,26 @@ try {
     Copy-Item -LiteralPath $setup.FullName,$hashes -Destination $web -Force
     # Large offline downloads are handed off to the configured release host.
     Copy-Item -LiteralPath $zips[1].FullName,$zips[2].FullName -Destination $web -Force
+    # The browser uses only a small same-origin index. No ZIP or mirror response is
+    # trusted as its own source of checksums. Write each verified 4 MiB block once.
+    $block=4MB
+    $buffer=New-Object byte[] $block
+    $hasher=[Security.Cryptography.SHA256]::Create()
+    $inputStream=$zips[0].OpenRead()
+    try {
+        $hashList=@(while ($inputStream.Position -lt $inputStream.Length) {
+            $length=[int][math]::Min([long]$block, $inputStream.Length-$inputStream.Position)
+            $got=0
+            while ($got -lt $length) {
+                $n=$inputStream.Read($buffer,$got,$length-$got)
+                if (!$n) {throw 'Unexpected end of ZIP file.'}
+                $got+=$n
+            }
+            [BitConverter]::ToString($hasher.ComputeHash($buffer,0,$length)).Replace('-','').ToLowerInvariant()
+        })
+    } finally {$inputStream.Dispose();$hasher.Dispose()}
+    $index=[ordered]@{file=$zips[0].Name;size=$zips[0].Length;block=$block;hashes=$hashList}
+    [IO.File]::WriteAllText((Join-Path $web "offline-$version.json"), ($index|ConvertTo-Json -Depth 3 -Compress),[Text.UTF8Encoding]::new($false))
     $versioned=New-Item -ItemType Directory -Path (Join-Path $web "v$version") -Force
     Copy-Item -LiteralPath $app.FullName -Destination $versioned.FullName -Force
     # The original installer pins this unversioned URL to the 4.11 launcher.
@@ -67,6 +93,10 @@ try {
     if($PreviousUpdate){
         $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.1') -Force
         Copy-Item -LiteralPath $PreviousUpdate -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
+    }
+    if($Previous4121){
+        $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.1') -Force
+        Copy-Item -LiteralPath $Previous4121 -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
     }
     $notices=foreach($file in 'LICENSE','LICENSES\Core-MIT.txt','THIRD_PARTY\DawnUI.md','THIRD_PARTY\UiverseGalaxy.txt','THIRD_PARTY\ViGEm.NET.txt','THIRD_PARTY\WebView2-LICENSE.txt','THIRD_PARTY\WebView2-NOTICE.txt','THIRD_PARTY\ViGEmBus.txt'){
         [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)

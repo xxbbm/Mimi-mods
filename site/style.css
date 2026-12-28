@@ -237,6 +237,12 @@ html:has(#downloads[open]){overflow:hidden}
 #downloads[open]{animation:files-show .3s var(--spring)}
 @keyframes files-show{from{opacity:0;transform:translateY(9px) scale(.965)}to{opacity:1;transform:none}}
 .files-body{padding:20px 26px 23px}
+#alternate{margin:0 0 16px}
+.transfer{display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:13px;line-height:1.55;color:var(--muted)}
+#multi{font:inherit;font-weight:600;flex:none;color:var(--accent);padding:5px 2px}
+#multi:hover{text-decoration:underline;text-underline-offset:4px}
+#multi:disabled{opacity:.65;cursor:progress}
+#transferProgress{width:100%;height:6px;accent-color:var(--accent);margin-top:6px}
 .files-top,.files-links,.files-links a,.file-options a,.files-close{display:flex;align-items:center}
 .files-top,.files-links{justify-content:space-between}
 .files-top .eyebrow{font-size:12px;margin:0}

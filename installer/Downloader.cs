@@ -19,9 +19,9 @@ internal sealed class Downloader
         "", "https://gh-proxy.com/", "https://ghproxy.net/",
         "https://fastgit.cc/", "https://github.ednovas.xyz/", "https://gh-proxy.org/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.1/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.1/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.2/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.2/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.2/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
@@ -332,14 +332,70 @@ internal sealed class Downloader
         return true;
     }
 
-    // Probe once for volumes, and separately for the much smaller application. Samples
-    // are anonymous, bounded byte ranges. They are never used as file content.
-    internal const int SampleSize = 256 * 1024;
+    // Probe once per resource group, then test the smaller launcher separately. A 128 KiB
+    // cap lets us cover all five mirrors without increasing the usual probe budget.
+    internal const int SampleSize = 128 * 1024;
+    internal const int ProbeLimit = 4;
+    internal const int WindowMs = 6000;
+    readonly Random random = new Random(Guid.NewGuid().GetHashCode());
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly Dictionary<int,long> unavailableUntil = new Dictionary<int,long>();
+
+    long Now
+    {
+        get
+        {
+#if INSTALLER_TESTS
+            if (TestClock != null) return TestClock();
+#endif
+            return clock.ElapsedMilliseconds;
+        }
+    }
+
+    internal static int RetrySeconds(int status, string value, DateTimeOffset utc)
+    {
+        if (status != 429 && status != 503) return 0;
+        long seconds;
+        DateTimeOffset after;
+        if (!long.TryParse(value, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out seconds))
+            seconds = DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out after)
+                ? (long)Math.Ceiling((after - utc).TotalSeconds) : 45;
+        return (int)Math.Min(86400, Math.Max(5, seconds));
+    }
+
+    void Busy(int route, HttpWebResponse response)
+    {
+        if (response != null)
+            PauseRoute(route, RetrySeconds((int)response.StatusCode, response.Headers["Retry-After"], DateTimeOffset.UtcNow));
+    }
+
+    internal void PauseRoute(int route, int seconds)
+    {
+        if (seconds <= 0) return;
+        lock (unavailableUntil)
+        {
+            long until;
+            unavailableUntil.TryGetValue(route, out until);
+            // A little spread prevents everyone waking up on the same millisecond.
+            unavailableUntil[route] = Math.Max(until, Now + seconds * 1000L + random.Next(250, 1751));
+        }
+    }
+
+    internal bool Available(int route)
+    {
+        lock (unavailableUntil)
+        {
+            long until;
+            return !unavailableUntil.TryGetValue(route, out until) || until <= Now;
+        }
+    }
 
     internal static double Estimate(long length, int bytes, double elapsed, double warm)
     {
         if(bytes<1 || elapsed<0 || warm<0 || length<bytes) return double.PositiveInfinity;
-        return elapsed + Math.Max(1,warm) * (length-bytes) / Math.Max(1,bytes-32768);
+        return elapsed + Math.Max(Math.Max(1, elapsed * .08),warm) * (length-bytes) / Math.Max(1,bytes-32768);
     }
 
     internal static int Pick(double github, double website)
@@ -347,7 +403,7 @@ internal sealed class Downloader
         return website < github ? -1 : 0;
     }
 
-    static double Probe(string url, long length, CancellationToken cancel)
+    static double Probe(string url, long length, CancellationToken cancel, Action<HttpWebResponse> busy = null)
     {
         int requested = (int)Math.Min(length, length < 1048576 ? 65536 : SampleSize);
         var watch = Stopwatch.StartNew();
@@ -355,7 +411,7 @@ internal sealed class Downloader
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.1";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.2";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -369,6 +425,8 @@ internal sealed class Downloader
                    response.StatusCode!=HttpStatusCode.PartialContent ||
                    response.Headers["Content-Range"]!="bytes 0-"+(requested-1)+"/"+length ||
                    (response.ContentLength>=0 && response.ContentLength!=requested) ||
+                   (!String.IsNullOrEmpty(response.ContentEncoding) &&
+                    !String.Equals(response.ContentEncoding, "identity", StringComparison.OrdinalIgnoreCase)) ||
                    (response.ContentType??"").StartsWith("text/",StringComparison.OrdinalIgnoreCase))
                     return double.PositiveInfinity;
                 using(var stream=response.GetResponseStream())
@@ -388,7 +446,11 @@ internal sealed class Downloader
                 }
             }
         }
-        catch(WebException ex){if(ex.Response!=null)ex.Response.Dispose();}
+        catch(WebException ex)
+        {
+            using(var response = ex.Response)
+                if(busy != null) busy(response as HttpWebResponse);
+        }
         catch(IOException){}
         catch(OperationCanceledException){}
         catch(ObjectDisposedException){}
@@ -423,25 +485,67 @@ internal sealed class Downloader
             .OrderBy(x=>x.elapsed).Select(x=>x.route).Distinct().ToArray();
     }
 
-    internal static int[] Measure(Part part, CancellationToken token)
+    // Randomize only comparable results. A clearly faster host always wins.
+    internal static int[] Balance(int[] routes, double[] costs, double sample)
+    {
+        var order = Rank(routes, costs);
+        if (order.Length < 2) return order;
+        double ceiling = costs[Array.IndexOf(routes, order[0])] * 1.15;
+        int count = order.TakeWhile(r => costs[Array.IndexOf(routes, r)] <= ceiling).Count();
+        int at = Math.Min(count - 1, (int)(sample * count));
+        if (at == 0) return order;
+        int first = order[at];
+        return new[]{ first }.Concat(order.Where(r => r != first)).ToArray();
+    }
+
+    internal int[] Measure(Part part, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var candidates=part.Group=="app" ? new[]{0,-1,-2} : new[]{0,-1,1,5};
-        using(var stop=CancellationTokenSource.CreateLinkedTokenSource(token))
+        int[] candidates;
+        double sample;
+        lock (unavailableUntil)
         {
-            stop.CancelAfter(4200);
-            var cancel=stop.Token;
-            var tasks=candidates.Select(route=>Task.Run(()=>Probe(Source(route,part),part.Length,cancel))).ToArray();
-            try { Task.WaitAll(tasks,4300,cancel); }
-            catch(OperationCanceledException){ token.ThrowIfCancellationRequested(); }
+            // Vary which two mirrors start in the first wave when many users install.
+            candidates = (part.Group == "app" ? new[]{ 0, -1, -2 }
+                : new[]{ 0, -1 }.Concat(Enumerable.Range(1, Prefixes.Length - 1)
+                    .OrderBy(n => random.Next())).ToArray()).Where(Available).ToArray();
+            sample = random.NextDouble();
+        }
+        var times = Enumerable.Repeat(double.PositiveInfinity, candidates.Length).ToArray();
+        int next = -1;
+        using (var stop = CancellationTokenSource.CreateLinkedTokenSource(token))
+        {
+            stop.CancelAfter(6000);
+            var cancel = stop.Token;
+            var workers = Enumerable.Range(0, Math.Min(ProbeLimit, candidates.Length)).Select(i => Task.Run(() =>
+            {
+                while (!cancel.IsCancellationRequested)
+                {
+                    int index = Interlocked.Increment(ref next);
+                    if (index >= candidates.Length) break;
+                    int route = candidates[index];
+                    using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+                    {
+                        deadline.CancelAfter(2850);
+                        double cost;
+#if INSTALLER_TESTS
+                        if (TestProbe != null) cost = TestProbe(route, deadline.Token);
+                        else
+#endif
+                            cost = Probe(Source(route,part), part.Length, deadline.Token, r => Busy(route,r));
+                        lock (times) times[index] = cost;
+                    }
+                }
+            })).ToArray();
+            try { Task.WaitAll(workers, 6100, cancel); }
+            catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
             finally { stop.Cancel(); }
             token.ThrowIfCancellationRequested();
-            return Rank(candidates,tasks.Select(t=>t.Status==TaskStatus.RanToCompletion ?
-                t.Result : double.PositiveInfinity).ToArray());
+            lock (times) return Balance(candidates, times, sample);
         }
     }
 
-    bool measured, measuringApp;
+    string measuredGroup;
     int[] ranked = new int[0];
 
     internal static string Source(int route, Part part)
@@ -465,11 +569,30 @@ internal sealed class Downloader
         return new[]{current}.Concat(measuredOrder).Concat(fallback).Distinct().Concat(new[]{current}).ToArray();
     }
 
+    internal static bool Slow(long bytes, long ms, long left)
+    {
+        // Don't abandon a connection that's only seconds away from finishing.
+        return ms >= WindowMs && bytes * 1000L < ms * 128L * 1024L
+            && left * ms > bytes * 8000L;
+    }
+
+    internal static string Rate(long bytes, long ms)
+    {
+        if (ms < 750 || bytes <= 0) return "";
+        double kb = bytes * 1000.0 / ms / 1024;
+        return "  ·  " + (kb >= 1024 ? (kb / 1024).ToString("0.0") + " MB/s"
+            : kb.ToString(kb >= 10 ? "0" : "0.0") + " KB/s");
+    }
+
+#if INSTALLER_TESTS
+    internal
+#endif
     void Fetch(Part part, FileStream output, long start, long saved, string title)
     {
         Exception last = null;
         bool application=part.Group=="app";
-        if(!measured || application!=measuringApp)
+        // A CDN may serve just Backrooms. Never carry its result into the optional pack.
+        if(measuredGroup != part.Group)
         {
             report(finished+saved,total,"正在比较下载速度…");
 #if INSTALLER_TESTS
@@ -479,15 +602,31 @@ internal sealed class Downloader
 #endif
                 ranked=Measure(part,token);
             preferred=ranked.FirstOrDefault();
-            measured=true;
-            measuringApp=application;
+            measuredGroup=part.Group;
         }
         var routes = Candidates(preferred,ranked,application).ToList();
-        bool slowRetry = true, canRetryPartial = true;
+        bool canRetryPartial = true;
+        // Each host gets at most one speed trial per volume. If every route is
+        // congested, finish on the best working one instead of cycling forever.
+        var slow = new Dictionary<int,double>();
+        bool finalAttempt = false;
         for (int attempt = 0; attempt < routes.Count; attempt++)
         {
             token.ThrowIfCancellationRequested();
             int line = routes[attempt];
+            if (attempt == routes.Count - 1)
+            {
+                finalAttempt = true;
+                var best = slow.Where(r => Available(r.Key)).OrderByDescending(r => r.Value).ToArray();
+                if (best.Length != 0) line = best[0].Key;
+                else if (last != null && Available(line))
+                {
+                    int delay;
+                    lock (unavailableUntil) delay = random.Next(350, 1101);
+                    if (token.WaitHandle.WaitOne(delay)) token.ThrowIfCancellationRequested();
+                }
+            }
+            if (!Available(line)) continue;
             long resumeOffset = saved;
             string url = Source(line,part);
             string status = line == 0 ? "GitHub · " + title
@@ -495,11 +634,11 @@ internal sealed class Downloader
             report(finished + saved, total, attempt == 0 ? status : "正在切换下载线路…");
             try
             {
-                using (var remote = Open(url, part.Length, ref saved))
+                using (var remote = Open(url, part.Length, saved))
                 {
                     report(finished + saved, total, status);
-                    var watch = Stopwatch.StartNew();
-                    long from = saved;
+                    long since = Now, from = saved;
+                    string rate = "";
                     output.Position = start + saved;
                     while (saved < part.Length)
                     {
@@ -517,21 +656,26 @@ internal sealed class Downloader
                             throw new WebException("文件下载中断。");
                         output.Write(buffer, 0, count);
                         saved += count;
-                        if (watch.ElapsedMilliseconds >= 18000 && saved < part.Length)
+                        long elapsed = Now - since;
+                        if (elapsed >= WindowMs && saved < part.Length)
                         {
-                            // Try just once on a stalled route. Never spin if all routes are slow.
-                            if (slowRetry && saved - from < watch.Elapsed.TotalSeconds * 32 * 1024
-                                && attempt < routes.Count - 1)
+                            if (!finalAttempt && Slow(saved - from, elapsed, part.Length - saved))
                             {
-                                slowRetry = false;
-                                throw new WebException("当前线路过慢。");
+                                slow[line] = (saved - from) * 1000.0 / elapsed;
+                                bool other = routes.Skip(attempt + 1).Any(r => r != line && Available(r)
+                                    && !slow.ContainsKey(r));
+                                bool better = slow.Any(r => r.Key != line && Available(r.Key)
+                                    && r.Value > slow[line] * 1.15);
+                                if (other || better) throw new WebException("当前线路过慢。");
                             }
+                            rate = Rate(saved - from, elapsed);
                             from = saved;
-                            watch.Restart();
+                            since = Now;
                         }
                         if (sinceReport.ElapsedMilliseconds >= 110)
                         {
-                            report(finished + saved, total, status);
+                            if (Now - since >= 750) rate = Rate(saved - from, Now - since);
+                            report(finished + saved, total, status + rate);
                             sinceReport.Restart();
                         }
                     }
@@ -542,6 +686,7 @@ internal sealed class Downloader
                     preferred = line;
                     return;
                 }
+                slow.Remove(line);
                 saved = 0;
                 // A corrupted partial prefix may have preceded a correct response. Recheck
                 // once from zero on this same route before abandoning an otherwise good source.
@@ -554,8 +699,8 @@ internal sealed class Downloader
             }
             catch (WebException e)
             {
-                if (e.Response != null)
-                    e.Response.Dispose();
+                using (var response = e.Response)
+                    Busy(line, response as HttpWebResponse);
                 last = e;
             }
             token.ThrowIfCancellationRequested();
@@ -567,9 +712,19 @@ internal sealed class Downloader
     // Simulate failed connections and damaged files without contacting live mirrors.
     internal Func<string, long, Stream> TestSource;
     internal int TestPreferred;
+    internal Func<long> TestClock;
+    internal Func<int, CancellationToken, double> TestProbe;
 #endif
 
-    Stream Open(string url, long size, ref long saved)
+    internal static bool ValidRange(HttpStatusCode code, string contentRange, long size, long saved)
+    {
+        if (saved < 0 || saved >= size) return false;
+        if (code == HttpStatusCode.OK) return saved == 0;
+        return code == HttpStatusCode.PartialContent
+            && contentRange == "bytes " + saved + "-" + (size - 1) + "/" + size;
+    }
+
+    Stream Open(string url, long size, long saved)
     {
 #if INSTALLER_TESTS
         if (TestSource != null)
@@ -577,9 +732,9 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.1";
-        req.Timeout = 8500;
-        req.ReadWriteTimeout = 12500;
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.2";
+        req.Timeout = 6000;
+        req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;
         req.AutomaticDecompression = DecompressionMethods.None;
         if (saved != 0)
@@ -589,25 +744,17 @@ internal sealed class Downloader
         try
         {
             response = (HttpWebResponse)req.GetResponse();
-            long responseOffset = saved;
-            if (response.StatusCode == HttpStatusCode.OK)
-                responseOffset = 0;
-            else if (
-                response.StatusCode != HttpStatusCode.PartialContent
-                || response.Headers["Content-Range"] != "bytes " + saved + "-" + (size - 1) + "/" + size
-            )
+            // A server ignoring Range must not destroy an already downloaded prefix.
+            if (!ValidRange(response.StatusCode, response.Headers["Content-Range"], size, saved))
                 throw new WebException("不支持此下载范围。");
             if (
                 response.ResponseUri.Scheme != Uri.UriSchemeHttps
                 || (!String.IsNullOrEmpty(response.ContentEncoding) && !String.Equals(response.ContentEncoding, "identity", StringComparison.OrdinalIgnoreCase))
-                || (response.ContentLength >= 0 && response.ContentLength != size - responseOffset)
+                || (response.ContentLength >= 0 && response.ContentLength != size - saved)
                 || (response.ContentType ?? "").StartsWith("text/", StringComparison.OrdinalIgnoreCase)
             )
                 throw new WebException("服务器没有返回所需文件。");
-            // Preserve a partial download if a blocked source returns an HTML error with status 200.
-            var stream = new ResponseStream(response, cancel);
-            saved = responseOffset;
-            return stream;
+            return new ResponseStream(response, cancel);
         }
         catch (IOException e)
         {

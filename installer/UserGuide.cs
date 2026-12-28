@@ -25,6 +25,9 @@ internal sealed partial class Setup
     string L(string source)
     {
         if (language == 0 || String.IsNullOrEmpty(source)) return source;
+        int rate = source.LastIndexOf("  ·  ",StringComparison.Ordinal);
+        if (rate > 0 && source.EndsWith("B/s",StringComparison.Ordinal))
+            return L(source.Substring(0,rate)) + source.Substring(rate);
         string[] row;
         if (messages.TryGetValue(source, out row)) return row[language];
         if(source.StartsWith("启动器和 12 款模组  ·  ",StringComparison.Ordinal))
