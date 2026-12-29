@@ -35,7 +35,7 @@ internal static class GamePath
         uint flags
     );
 
-    private static string Physical(string name)
+    internal static string Physical(string name)
     {
         using (SafeFileHandle safeFileHandle = CreateFile(name, 0u, 7, IntPtr.Zero, 3, 33554432, IntPtr.Zero))
         {

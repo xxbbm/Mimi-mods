@@ -9,10 +9,10 @@ import assert from 'node:assert/strict'
 
 const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
-const version='4.11.2.4'
+const version='4.11.2.5'
 const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
-const expectedZip='680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d'
-const expectedSize=340969818
+const expectedZip='9ca7d30aee3fd55f2b74b163a7c737e4a2fb662cb261ed6037ca2f19e4502ac3'
+const expectedSize=340970555
 const boundary=160*1024*1024
 const pieces=join(out,'split'), pages=join(out,'pages')
 await mkdir(pieces,{recursive:true})
@@ -66,13 +66,17 @@ if (!process.argv.includes('--objects-only')) {
   const handler=await readFile(new URL('./download-worker.mjs',import.meta.url),'utf8')
   const marker='/* RELEASE_FILES */ {}'
   assert.ok(handler.includes(marker))
-  // Keep working 4.11.2.3 download links and partial transfers during the rollout.
-  // These two existing R2 objects do not need to be uploaded again.
-  const prior='Mimi-mods-4.11.2.3-Backrooms-Offline.zip'
-  const served={...catalog,['/releases/download/v4.11.2.3/'+prior]:{
-    size:340924486,sha:'d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa',
-    chunks:[[prior+'.001',167772160],[prior+'.002',173152326]]
-  }}
+  // Keep previous URLs and in-flight range requests valid. Reuse existing objects.
+  const served={...catalog}
+  for (const [v,size,sha] of [
+    ['4.11.2.3',340924486,'d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa'],
+    ['4.11.2.4',340969818,'680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d']
+  ]) {
+    const prior='Mimi-mods-'+v+'-Backrooms-Offline.zip'
+    served['/releases/download/v'+v+'/'+prior]={
+      size,sha,chunks:[[prior+'.001',boundary],[prior+'.002',size-boundary]]
+    }
+  }
   await writeFile(join(pages,'_worker.js'),handler.replace(marker,JSON.stringify(served)))
   await writeFile(join(pages,'404.html'),'<!doctype html><title>Not found</title>')
   console.log('Ready for Cloudflare Pages direct upload')

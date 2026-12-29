@@ -161,5 +161,6 @@ try {
             & ".\bin\$name.exe"
             if ($LASTEXITCODE -ne 0) { throw "$name failed." }
         }
+        & .\tests\RemovalJunctions.ps1
     }
 } finally { Pop-Location }

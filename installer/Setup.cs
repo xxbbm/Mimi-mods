@@ -20,8 +20,8 @@ using Shape = System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("Mimi-mods 在线安装器")]
 [assembly: AssemblyProduct("Mimi-mods")]
-[assembly: AssemblyFileVersion("4.11.2.4")]
-[assembly: AssemblyVersion("4.11.2.4")]
+[assembly: AssemblyFileVersion("4.11.2.5")]
+[assembly: AssemblyVersion("4.11.2.5")]
 
 internal sealed partial class Setup
 {

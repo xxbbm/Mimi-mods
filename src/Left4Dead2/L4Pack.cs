@@ -56,19 +56,16 @@ internal partial class Studio
             return Path.Combine(root, name);
         }
 
+        internal static readonly string[] GameFiles={
+            @"left4dead2\gameinfo.txt", @"left4dead2\bin\client.dll",
+            @"bin\engine.dll", @"left4dead2\steam.inf"
+        };
+
         internal static bool Game(string root)
         {
             if (String.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root))
                 return false;
-            foreach (
-                string n in new[]
-                {
-                    @"left4dead2\gameinfo.txt",
-                    @"left4dead2\bin\client.dll",
-                    @"bin\engine.dll",
-                    @"left4dead2\steam.inf",
-                }
-            )
+            foreach (string n in GameFiles)
                 if (!File.Exists(P(root, n)))
                     return false;
             if (!File.Exists(P(root, "left4dead2.exe")) && !CanRestore(root))

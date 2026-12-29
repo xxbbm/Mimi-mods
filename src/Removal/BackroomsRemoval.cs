@@ -69,7 +69,12 @@ internal sealed partial class Manager
             var dir=Path.GetDirectoryName(journal);
             if(!IsStep(dir)) { retained.Add(dir); continue; }
             var hash=OwnedFiles.Hash(journal);
-            var list=Read(journal);
+            // A restored journal can refer to retired script digests. It cannot
+            // authorize pruning, but it no longer describes any pending writes.
+            // Leave the entire step intact. Active receipts above are mandatory.
+            List<Change> list;
+            try { list=Read(journal); }
+            catch(InvalidOperationException) { retained.Add(dir); continue; }
             for(int i=0;i<list.Count;i++)
             {
                 Change c=list[i];

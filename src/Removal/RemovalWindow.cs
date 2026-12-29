@@ -200,8 +200,9 @@ internal sealed class RemovalWindow : Window
             if(dialog.ShowDialog()!=Forms.DialogResult.OK)return;
             try
             {
-                var p=OwnedFiles.Check(dialog.SelectedPath);
-                if(Studio.L4Pack.Game(p) && Studio.LeftRemoval.Recorded(p))plan.AddGame(p,true);
+                var p=OwnedFiles.GameFolder(dialog.SelectedPath);
+                if(p==null)throw new IOException();
+                if(Studio.LeftRemoval.Recorded(p) && Studio.L4Pack.Game(p))plan.AddGame(dialog.SelectedPath,true);
                 else
                 {
                     var found=Finder.Find(p);

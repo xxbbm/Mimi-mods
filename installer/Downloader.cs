@@ -22,9 +22,9 @@ internal sealed class Downloader
         "https://git.yylx.win/", "https://gh.dpik.top/", "https://proxy.gitwarp.top/",
         "https://hub.glowp.xyz/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.4/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.4/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.5/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.5/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
@@ -418,7 +418,7 @@ internal sealed class Downloader
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.4";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.5";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -746,7 +746,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.4";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.5";
         req.Timeout = 6000;
         req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;

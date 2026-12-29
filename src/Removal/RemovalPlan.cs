@@ -14,6 +14,7 @@ internal sealed partial class RemovalPlan
     internal readonly HashSet<string> Retained=new HashSet<string>(OwnedFiles.Eq);
     internal readonly HashSet<string> Back=new HashSet<string>(OwnedFiles.Eq);
     internal readonly HashSet<string> Left=new HashSet<string>(OwnedFiles.Eq);
+    readonly Dictionary<string,string> gamePaths=new Dictionary<string,string>(OwnedFiles.Eq);
     internal readonly bool Shared;
     internal readonly string ImageHash;
     internal readonly bool Live;
@@ -61,8 +62,10 @@ internal sealed partial class RemovalPlan
         if(!shared)
         {
             plan.LoadGames(back,left);
-            try{plan.AddGame(Finder.Find(null).Root,false);}catch(InvalidOperationException){}
-            try{plan.AddGame(Studio.L4Pack.Detect(),true);}catch(IOException){}
+            string found=null;
+            try{found=Finder.Find(null).Root;}catch(InvalidOperationException){}
+            plan.AddGame(found,false);
+            plan.AddGame(Studio.L4Pack.Detect(),true);
         }
         return plan;
     }
@@ -98,18 +101,28 @@ internal sealed partial class RemovalPlan
     internal void AddGame(string path,bool left)
     {
         if(String.IsNullOrWhiteSpace(path) || Shared) return;
-        if(!Directory.Exists(path)){Retained.Add(path);return;}
-        var root=OwnedFiles.Check(path);
-        if(left)
-        {
-            if (Studio.LeftRemoval.Recorded(root)) Left.Add(root);
-        }
-        else if(Directory.Exists(OwnedFiles.Child(root,".mmsjdy-mods-backups")))Back.Add(root);
+        var root=OwnedFiles.GameFolder(path);
+        if(root==null){Retained.Add(path);return;}
+        if(left ? !Studio.LeftRemoval.Recorded(root)
+                : !Directory.Exists(OwnedFiles.Child(root,".mmsjdy-mods-backups")))return;
+        if(left)Studio.LeftRemoval.CheckGame(root);
+        else Package.Check(OwnedFiles.Eq.Equals(root,GamePath.Root(root)),"后室游戏目录发生了变化。");
+        string previous;
+        if(gamePaths.TryGetValue(path,out previous) && !OwnedFiles.Eq.Equals(root,previous))
+            throw new IOException("游戏目录已变化，请重新核对。\n"+path);
+        gamePaths[path]=root;
+        (left?Left:Back).Add(root);
     }
 
     internal void CheckGames(bool apply)
     {
         if (Shared) return;
+        // Recheck even manually added aliases. Never switch targets after the
+        // confirmation window has shown the player a different physical path.
+        foreach(var pair in gamePaths)
+            if(!OwnedFiles.Eq.Equals(OwnedFiles.GameFolder(pair.Key),pair.Value))
+                throw new IOException("游戏目录已变化，请重新核对。\n"+pair.Key);
+        foreach(string root in Left) Studio.LeftRemoval.CheckGame(root);
         foreach(string root in Back)
         {
             var manager=new Manager(OwnedFiles.Check(root));

@@ -102,7 +102,7 @@ internal static class RemovalTests
         foreach(string f in extra)Put(f,"extra:"+f);
         string receipt=Put(Join(p.Folder,".mimi-package"),"Mimi.Offline/1\n"+String.Join("\n",extra.Select(OwnedFiles.Hash))+"\n");
         Put(extra[1],"my text");
-        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.4.exe"),"owned setup");
+        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.5.exe"),"owned setup");
         Put(setup+".mimi",OwnedFiles.Hash(setup));
         string part=Join(p.Folder,Packs+".downloading");
         using(var f=File.Open(part,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -282,6 +282,66 @@ internal static class RemovalTests
         Check(p.Retained.Count==0,"unexpected retained: "+String.Join(", ",p.Retained.Take(5)));
         Console.WriteLine("PASS file-by-file SHA-256 restoration of both games, saves and Workshop file preserved, packs removed");
     }
+    static void Junctions(string folder)
+    {
+        UnderTemp(folder);
+        root=OwnedFiles.Check(folder);
+        var p=Plan(Join(root,"Trial"));
+        string left=Join(root,"Real Left"),back=Join(root,@"Real Back\EscapeTheBackrooms");
+        string alias=Path.Combine(root,@"Steam\steamapps\common\Left 4 Dead 2");
+        string second=Path.Combine(root,@"Steam\steamapps\common\EscapeTheBackrooms\EscapeTheBackrooms");
+        foreach(string name in Studio.L4Pack.GameFiles)Put(Join(left,name),"marker");
+        Put(Join(left,@"left4dead2\steam.inf"),"ProductName=left4dead2\r\nappID=550\r\nPatchVersion=2.2.4.3\r\n");
+        var exe=Put(Join(left,"left4dead2.exe"),"original");
+        var save=Put(Join(left,@"left4dead2\save\unrelated.sav"),"user");
+        Put(Join(back,GamePath.Exe),"exe");
+        Put(Join(back,GamePath.Pak),"pak");
+        var other=Put(Join(root,@"Unrelated\engine.dll"),"untouched");
+        Blocked(()=>OwnedFiles.Check(alias),"ordinary deletion still rejects junctions");
+        Blocked(()=>p.AddGame(@"\\host\share\test",true),"network path refused");
+        Blocked(()=>p.AddGame(alias+":other",true),"streams refused");
+        Blocked(()=>p.AddGame(alias+@"\..\Left 4 Dead 2",true),"parent refused");
+        p.LoadGames(second,alias);
+        p.Preflight();
+        Check(p.Back.Count+p.Left.Count+p.Retained.Count==0,"unmanaged linked games ignored");
+        var source=Put(Join(left,@".usb-l4d2-2580\left4dead2.exe"),"original");
+        Put(Join(left,@".usb-l4d2-2580\backup.txt"),"left4dead2.exe|"+OwnedFiles.Hash(source)+"\r\n");
+        var dir=Join(back,@".mmsjdy-mods-backups\step-0000000000000000001-12345678123456781234567812345678");
+        var retired=Package.Files.Keys.First()+"\t-\t"+new String('F',64)+"\n";
+        var old=Put(Join(dir,"restored"),retired);
+        var archived=Put(Join(dir,"reverted-0.bin"),"keep");
+        ManagedGames.Remember(alias,true);
+        ManagedGames.Remember(second,false);
+        Check(ManagedGames.Load(p.Profile).SequenceEqual(new[]{"L\t"+left,"B\t"+back},OwnedFiles.Eq),"record only physical game roots");
+        p.LoadGames(second,alias);
+        Check(p.Left.SetEquals(new[]{left}) && p.Back.SetEquals(new[]{back}),"nested Steam junctions resolve once");
+        Blocked(()=>p.AddGame(Join(root,"Invalid"),true),"linked Left receipt rejected");
+        Blocked(()=>p.AddGame(Join(root,"Invalid Back"),false),"linked Backrooms history rejected");
+        Directory.CreateDirectory(Join(root,@"Invalid Marker\.mmsjdy-l4mods"));
+        Blocked(()=>p.AddGame(Join(root,"Invalid Marker"),true),"linked game marker rejected");
+        foreach(var state in new[]{"pending","done"})
+        {
+            string active=Put(Join(dir,state),retired);
+            OwnedFiles.Delete(old,OwnedFiles.Hash(old));
+            Blocked(p.Preflight,"obsolete active "+state+" must stop before writes");
+            Check(File.Exists(source) && File.Exists(archived),"no changes on ambiguous active journal");
+            OwnedFiles.Delete(active,OwnedFiles.Hash(active));
+            Put(old,retired);
+        }
+        p.Preflight();
+        p.Apply(delegate{});
+        Check(File.ReadAllText(exe)=="original" && File.ReadAllText(save)=="user" && !File.Exists(source),
+            "linked game restored, user files untouched");
+        Check(p.Retained.Contains(dir) && File.ReadAllText(old)==retired && File.ReadAllText(archived)=="keep",
+            "retired restored step retained without blocking other game");
+        Check(File.ReadAllText(other)=="untouched","linked targets untouched");
+        // Rename only this isolated physical fixture to simulate a disconnected drive.
+        var offline=Join(root,"Disconnected Left");
+        Directory.Move(left,offline);
+        try { Blocked(p.Preflight,"disconnected target after preview"); }
+        finally { Directory.Move(offline,left); }
+        Console.WriteLine("PASS linked Steam and games, physical receipts, preflight, old backups and nested link protection");
+    }
     [STAThread]
     public static int Main(string[] args)
     {
@@ -290,7 +350,8 @@ internal static class RemovalTests
             temp=OwnedFiles.Check(Path.GetTempPath());
             if(args.Length==1 && (args[0]=="--abort" || args[0]=="--finish"))return FinishChild(args[0]=="--finish");
             Package.Load();
-            if(args.Length==1 && args[0]=="--with-packs")Full();
+            if(args.Length==2 && args[0]=="--junctions")Junctions(args[1]);
+            else if(args.Length==1 && args[0]=="--with-packs")Full();
             else
             {
                 if(args.Length!=0)throw new InvalidOperationException();

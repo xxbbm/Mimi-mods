@@ -19,9 +19,28 @@ internal partial class Studio
 
         internal static bool Recorded(string root)
         {
-            return new[]{Patch,Items,Menu,Star}.Any(x=>File.Exists(Path.Combine(root,x)) ||
-                Directory.Exists(Path.Combine(root,x))) || (Directory.Exists(root) &&
-                Directory.EnumerateDirectories(root,Patch+"-restored-*").Any());
+            root=OwnedFiles.Check(root);
+            if(!Directory.Exists(root))return false;
+            bool found=false;
+            foreach(string name in new[]{Patch,Items,Menu,Star})
+            {
+                var item=OwnedFiles.Child(root,name);
+                if(File.Exists(item) || Directory.Exists(item))found=true;
+            }
+            foreach(string dir in Directory.EnumerateDirectories(root,Patch+"-restored-*"))
+            {
+                OwnedFiles.Check(dir);
+                found=true;
+            }
+            return found;
+        }
+
+        internal static void CheckGame(string root)
+        {
+            foreach(var name in L4Pack.GameFiles)OwnedFiles.Child(root,name);
+            OwnedFiles.Child(root,"left4dead2.exe");
+            OwnedFiles.Child(root,Patch+@"\backup.txt");
+            if(!L4Pack.Game(root))throw new IOException("无法确认求生之路 2 的游戏目录。\n"+root);
         }
 
         internal static void Restore(string root, bool apply, ISet<string> retained)
@@ -43,7 +62,7 @@ internal partial class Studio
 
         static void Uninstall(string root,bool apply,ISet<string> retained)
         {
-            L4Pack.Validate(root,false);
+            CheckGame(root);
             var mods=new L4Mods(root);
             string data=OwnedFiles.Child(root,Items);
             var list=new List<string>();

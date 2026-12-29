@@ -4,7 +4,7 @@
   ],
   "headers": [
     {
-      "source": "/Mimi-mods-4.11.2.4-:name.zip",
+      "source": "/Mimi-mods-4.11.2.:revision([345])-:name.zip",
       "headers": [
         { "key": "Content-Type", "value": "application/zip" },
         { "key": "Content-Disposition", "value": "attachment" },

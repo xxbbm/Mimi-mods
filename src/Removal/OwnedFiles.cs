@@ -10,19 +10,35 @@ internal static class OwnedFiles
 {
     internal static readonly StringComparer Eq = StringComparer.OrdinalIgnoreCase;
 
-    // All destructive targets are fixed names below local roots. Check every component,
-    // including junctions above a game's root, and recheck when changing a file.
-    internal static string Check(string file)
+    static string LocalPath(string file)
     {
         if (String.IsNullOrWhiteSpace(file) || !Regex.IsMatch(file, @"^[A-Za-z]:[\\/]") ||
-            file.IndexOf(':',2)>=0 || file.IndexOfAny(new[]{'*','?','\0','\r','\n'})>=0)
+            file.IndexOf(':',2)>=0 || file.IndexOfAny(new[]{'*','?','\0','\r','\n'})>=0 ||
+            file.Substring(3).Split('\\','/').Any(s=>s.EndsWith(".") || s.EndsWith(" ")))
             throw new IOException("无法确认本地路径。\n"+file);
         string full = Path.GetFullPath(file).TrimEnd('\\');
         if (full.Length<=3 || new DriveInfo(full.Substring(0,3)).DriveType==DriveType.Network)
             throw new IOException("请选择本机的安装文件夹。");
+        return full;
+    }
+
+    // Steam and the game folder may each be a junction. Resolve only a selected
+    // library/game boundary, never a relative file, backup or application path.
+    internal static string GameFolder(string path)
+    {
+        string local=LocalPath(path);
+        if(!Directory.Exists(local))return null;
+        string root=Check(GamePath.Physical(local));
+        if(!Directory.Exists(root)) throw new IOException("无法确认游戏目录。\n"+path);
+        return root;
+    }
+
+    // Every destructive target, including its physical ancestors, stays link-free.
+    internal static string Check(string file)
+    {
+        string full=LocalPath(file);
         for (string p=full; !String.IsNullOrEmpty(p) && p.Length>3; p=Path.GetDirectoryName(p))
         {
-            if(p.EndsWith(".") || p.EndsWith(" ")) throw new IOException("路径末尾异常。\n"+p);
             GamePath.NoLink(p);
         }
         return full;
@@ -117,7 +133,9 @@ internal static class ManagedGames
             lock(Gate)
             {
                 var index=OwnedFiles.Child(Profile,Index);
-                var row=(left?"L":"B")+"\t"+OwnedFiles.Check(root);
+                var physical=OwnedFiles.GameFolder(root);
+                if(physical==null)return;
+                var row=(left?"L":"B")+"\t"+physical;
                 var lines=Load(Profile);
                 if(!lines.Contains(row,OwnedFiles.Eq))
                     OwnedFiles.AtomicText(index,String.Join("\r\n",lines.Concat(new[]{row}))+"\r\n");
