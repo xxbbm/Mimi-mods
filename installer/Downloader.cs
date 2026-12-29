@@ -22,12 +22,16 @@ internal sealed class Downloader
         "https://git.yylx.win/", "https://gh.dpik.top/", "https://proxy.gitwarp.top/",
         "https://hub.glowp.xyz/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.5/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.5/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.6/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.6/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
+#if LAUNCHER
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
+#else
+    internal string Offline = Path.Combine(Path.GetDirectoryName(MimiInstall.SetupFile), "Mimi-mods-files");
+#endif
     const string BaseName = "Mimi-4.11-backrooms.pack";
     const string OptionalName = "Mimi-4.11-l4d2.pack";
     const string AppName = "Mimi-mods.exe";
@@ -418,7 +422,7 @@ internal sealed class Downloader
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.5";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.6";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -746,7 +750,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.5";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.6";
         req.Timeout = 6000;
         req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;

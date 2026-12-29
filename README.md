@@ -2,13 +2,21 @@
 
 > **请勿商用。** 含新版界面的 Mimi-mods 仅供非商业使用。可按[非商业许可](LICENSE)学习、修改和分享。分发时请保留署名和许可声明。此前按 MIT 发布的代码及第三方组件的许可见[下方说明](#源码来源与许可)。
 
-[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.5)　·　[备用官网](https://mimi-mods.vercel.app/)
+[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.6)　·　[备用官网](https://mimi-mods.vercel.app/)
 
 在一个 Windows 窗口里管理《逃离后室》和《求生之路 2》的模组、按键、手柄和按键宏。可以在[官网](https://mimi.pwpxx.top/)直接点选卡片、打开工具、切换配色。网页体验不会修改本机游戏文件。
 
+## 4.11.2.6 自动检查 Windows 组件
+
+双击 [Mimi-mods-Setup.exe](https://mimi.pwpxx.top/Mimi-mods-Setup.exe) 即可。安装器会自动检查 .NET Framework 4.8，系统已有 4.8 或更高版本时直接进入安装界面。
+
+- 看到「还差一个 Windows 组件」时，点 **安装并继续**。安装器会从微软下载约 121 MB，核对文件和数字签名。按 Windows 和微软的提示确认后，安装会自动继续。
+- 如需重启，请先保存工作，重启后再打开安装器。程序不会自动重启电脑。下载失败可以点「重试」，也可以从[微软官网](https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48)选择 4.8 运行时。
+- 直接打开启动器、离线包和补丁需要电脑已有运行环境。只有 Windows 安装器自带上述检测和补装入口。
+
 ## 4.11.2.5 修复 Steam 目录链接导致的卸载失败
 
-如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.5-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
+如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.6-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
 
 Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实际有安装记录的游戏路径。没有安装记录的游戏会跳过。游戏内部的文件、备份与模组目录仍会检查链接，无法核实的旧版已还原备份会保留。不要手动删除游戏文件夹或改动 Steam 链接。
 
@@ -30,30 +38,30 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 安装器和启动器里的「下载模组包」现在支持 GitHub 直连、R2 和 **12 条备用镜像**。点下载后自动测速，慢了或断了就换线续传，不用自己挑地址。多条线路速度相近时，不同玩家会分散到不同线路。每个分卷都要通过程序内置的 SHA-256 校验。
 
-**正在使用 4.11.2.1 至 4.11.2.4 的玩家**只需退出旧启动器，用新版安装器选原目录更新，或下载小补丁。两个游戏的模组包都可以保留，无需重新安装游戏内的模组。从 4.11.2 或更早的版本升级时，核对原来的勾选，点一次「应用并更新」，让之前的联机修复生效。
+**正在使用 4.11.2.1 至 4.11.2.5 的玩家**只需退出旧启动器，用新版安装器选原目录更新，或下载小补丁。两个游戏的模组包都可以保留，无需重新安装游戏内的模组。从 4.11.2 或更早的版本升级时，核对原来的勾选，点一次「应用并更新」，让之前的联机修复生效。
 
 下载完整离线包时，可在电脑版 Chrome 或 Edge 打开[官网](https://mimi.pwpxx.top/)的「更多下载」，选择「试试多线路下载」。它会从 5 条第三方镜像中自动换线，按 4 MiB 分块校验和保存。请保留网页直到显示保存完成。浏览器不支持时，仍可直接下载。
 
 | 使用情况 | 下载 |
 | --- | --- |
-| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods-Setup.exe) |
-| 只玩后室，想一次下完后离线装 | [后室完整包，约 341 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods-4.11.2.5-Backrooms-Offline.zip) |
-| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 9.9 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods-4.11.2.5-Backrooms-Patch.zip) |
-| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 102 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods-4.11.2.5-Report-Only.zip) |
+| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods-Setup.exe) |
+| 只玩后室，想一次下完后离线装 | [后室完整包，约 341 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods-4.11.2.6-Backrooms-Offline.zip) |
+| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 9.9 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods-4.11.2.6-Backrooms-Patch.zip) |
+| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 102 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods-4.11.2.6-Report-Only.zip) |
 
 完整包和补丁已附带排查工具。解压后请先阅读「使用说明」。如果需要反馈，请在检查本机生成的摘要后，只分享文本和出错步骤。请勿发送账号、存档或转储文件。工具不会自动上传资料。多人游戏仍需要网络和游戏本体。
 
 ## 下载安装
 
-1. 在 64 位 Windows 10 或 11 上打开 `Mimi-mods-Setup.exe`。请先安装游戏本体，启动器需要 .NET Framework 4.8。
+1. 在 64 位 Windows 10 或 11 上打开 `Mimi-mods-Setup.exe`。请先安装游戏本体。安装器会自动检查 .NET Framework 4.8。
 2. 只玩后室就点「开始安装」，共约 **348 MB**。打开「求生之路 2」开关会额外下载 **2.77 GB**。默认优先在 `D:\Mimi-mods` 安装、自动建文件夹并创建桌面快捷方式。D 盘不可用会优先寻找其他非系统盘，安装到系统盘前会提示。
 3. 安装好后点「打开 Mimi-mods」。退出游戏，确认游戏目录，勾选模组，再点「应用并更新」。下载模组包本身不会改动游戏。
 
 **后面再装求生也可以。** 在启动器里点「求生 2」→「下载模组包」，确认后即可补装。也可以重新打开安装器，选择原目录再勾选。
 
-安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/SHA256SUMS.txt)。
+安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/SHA256SUMS.txt)。
 
-**离线安装**　请取用 [4.11.2.5 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
+**离线安装**　请取用 [4.11.2.6 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
 
 [新版界面](ui)用 WPF 承载 WebView2，界面与图片都内置在程序里。缺少 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)时会启用兼容界面。使用 `Mimi-mods.exe --classic` 也可以主动打开兼容界面。
 
@@ -62,7 +70,7 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 - **从 4.11 升级**　先退出旧版，运行[新版安装器](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)，确认是原来的 `Mimi-mods` 文件夹，点「更新启动器」。已通过校验的模组包会继续使用。安装器只会替换已知的官方旧版程序。自行修改过的程序请保留，另选空目录安装。
 - **从 4.11.1 开始**　启动时会在后台查询 [GitHub 最新正式版](https://github.com/xxbbm/Mimi-mods/releases/latest)。检查只请求版本和发行文件信息，GitHub 不通时会查询官网。点顶部新版提示，再选「下载更新」才会保存安装器。下载完成后可选「稍后安装」或「退出并打开安装器」。也可点左上角 **MM → 检查更新**。离线时仍能使用现有版本。
 
-![Mimi-mods 4.11.2.5 新版界面，左侧为导航，右侧是模组卡片、手柄映射与按键宏](docs/launcher.png)
+![Mimi-mods 4.11.2.6 新版界面，左侧为导航，右侧是模组卡片、手柄映射与按键宏](docs/launcher.png)
 
 ## 从源码运行
 

@@ -5,6 +5,7 @@ param(
     [string]$Screenshots,
     [string]$Volumes,
     [string]$PreviousLauncher,
+    [string]$Zig=$env:MIMI_ZIG,
     [string]$TestFolder
 )
 $ErrorActionPreference='Stop'
@@ -43,8 +44,10 @@ try {
         '/win32manifest:installer\setup.manifest',
         '/resource:installer\Strings.txt,Setup.Strings',
         'installer\Setup.cs','installer\UserGuide.cs','src\InterfacePreferences.cs')
-    & $compiler /target:winexe /main:Setup /out:bin\Mimi-mods-Setup.exe @common @ui
+    $null=New-Item -ItemType Directory -Path .cache -Force
+    & $compiler /target:winexe /main:Setup /out:.cache\SetupEngine.exe @common @ui
     if ($LASTEXITCODE) {throw 'Setup build failed'}
+    & .\installer\runtime\Build.ps1 -Zig $Zig -Test:$Test
     Write-Host "Built Mimi-mods-Setup.exe for $appHash"
     if ($GuideTest) {
         & $compiler /target:exe /main:GuideTests /out:bin\GuideTests.exe @common @ui installer\GuideTests.cs

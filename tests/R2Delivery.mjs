@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {serve} from '../distribution/download-worker.mjs'
 
-const zip='/releases/download/v4.11.2.5/Mimi-mods-4.11.2.5-Backrooms-Offline.zip'
+const zip='/releases/download/v4.11.2.6/Mimi-mods-4.11.2.6-Backrooms-Offline.zip'
 const vol='/releases/download/v4.11/backrooms-01.bin'
 const assets={[zip]:{size:12,sha:'hash',chunks:[['a',5],['b',7]]},
   [vol]:{size:5,sha:'hash',chunks:[['a',5]]}}

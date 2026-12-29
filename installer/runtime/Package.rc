@@ -1,0 +1,31 @@
+// The original title must match the update check in every older launcher.
+#pragma code_page(65001)
+101 ICON "resources/MMSJDY.ico"
+1 24 "installer/setup.manifest"
+102 RCDATA ".cache/SetupEngine.exe"
+1 VERSIONINFO
+ FILEVERSION 4,11,2,6
+ PRODUCTVERSION 4,11,2,6
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0
+ FILEOS 0x40004L
+ FILETYPE 1
+ FILESUBTYPE 0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "Mimi-mods 在线安装器\0"
+      VALUE "FileVersion", "4.11.2.6\0"
+      VALUE "InternalName", "Mimi-mods-Setup\0"
+      VALUE "OriginalFilename", "Mimi-mods-Setup.exe\0"
+      VALUE "ProductName", "Mimi-mods\0"
+      VALUE "ProductVersion", "4.11.2.6\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

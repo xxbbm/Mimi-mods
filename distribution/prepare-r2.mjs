@@ -9,10 +9,10 @@ import assert from 'node:assert/strict'
 
 const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
-const version='4.11.2.5'
+const version='4.11.2.6'
 const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
-const expectedZip='9ca7d30aee3fd55f2b74b163a7c737e4a2fb662cb261ed6037ca2f19e4502ac3'
-const expectedSize=340970555
+const expectedZip='ba5ebbcaae65e9bbd6c0ce982bc5aa8c2a37fe92a9aa862bf4e1336be323376d'
+const expectedSize=340970822
 const boundary=160*1024*1024
 const pieces=join(out,'split'), pages=join(out,'pages')
 await mkdir(pieces,{recursive:true})
@@ -70,7 +70,8 @@ if (!process.argv.includes('--objects-only')) {
   const served={...catalog}
   for (const [v,size,sha] of [
     ['4.11.2.3',340924486,'d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa'],
-    ['4.11.2.4',340969818,'680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d']
+    ['4.11.2.4',340969818,'680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d'],
+    ['4.11.2.5',340970555,'9ca7d30aee3fd55f2b74b163a7c737e4a2fb662cb261ed6037ca2f19e4502ac3']
   ]) {
     const prior='Mimi-mods-'+v+'-Backrooms-Offline.zip'
     served['/releases/download/v'+v+'/'+prior]={

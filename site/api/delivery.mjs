@@ -1,7 +1,7 @@
 // Download hand-off only. The installer checks each volume against its embedded manifest.
 // Enable "backrooms" for four volumes and the ZIP, or "1" for all verified objects.
 const volume = /^(?:backrooms-0[1-4]|l4d2-(?:0[1-9]|1[0-9]|2[0-8]))\.bin$/
-const archives = new Map(['4.11.2.3','4.11.2.4','4.11.2.5'].map(v=>['Mimi-mods-'+v+'-Backrooms-Offline.zip','v'+v+'/']))
+const archives = new Map(['4.11.2.3','4.11.2.4','4.11.2.5','4.11.2.6'].map(v=>['Mimi-mods-'+v+'-Backrooms-Offline.zip','v'+v+'/']))
 const previous = new Map(['4.11.2.1','4.11.2.2'].map(v=>['Mimi-mods-'+v+'-Backrooms-Offline.zip','v'+v+'/']))
 const cdn = 'https://dl.pwpxx.top/releases/download/'
 const github = 'https://github.com/xxbbm/Mimi-mods/releases/download/'

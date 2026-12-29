@@ -20,8 +20,8 @@ using Shape = System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("Mimi-mods 在线安装器")]
 [assembly: AssemblyProduct("Mimi-mods")]
-[assembly: AssemblyFileVersion("4.11.2.5")]
-[assembly: AssemblyVersion("4.11.2.5")]
+[assembly: AssemblyFileVersion("4.11.2.6")]
+[assembly: AssemblyVersion("4.11.2.6")]
 
 internal sealed partial class Setup
 {
@@ -703,20 +703,53 @@ internal sealed partial class Setup
         }
     }
 
-    [STAThread]
-    public static void Main()
+    // The host passes only its process id, never an arbitrary path or URL.
+    // Preserve both the offline volume search and the installed update receipt.
+    internal static string PackagePath(string hostId)
     {
-        var app = new Application();
+        int id;
+        if (!Int32.TryParse(hostId,out id) || id<=0) throw new InvalidDataException("安装器来源无法确认。");
+        using (var host=Process.GetProcessById(id))
+        {
+            var name=host.MainModule.FileName;
+            var info=FileVersionInfo.GetVersionInfo(name);
+            if (info.ProductName!="Mimi-mods" || info.FileDescription!="Mimi-mods 在线安装器" ||
+                info.OriginalFilename!="Mimi-mods-Setup.exe" ||
+                info.FileVersion!=typeof(Setup).Assembly.GetName().Version.ToString())
+                throw new InvalidDataException("安装器版本不同，请重新下载。");
+            return Path.GetFullPath(name);
+        }
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        bool check=args.Length==2 && args[0]=="--check-host";
         try
         {
-            app.Run(new Setup().window);
+            if(args.Length!=2 || (!check && args[0]!="--host"))
+                throw new InvalidDataException("请双击下载的 Mimi-mods-Setup.exe。");
+            MimiInstall.SetupFile=PackagePath(args[1]);
+            var app=new Application();
+            if(check)
+            {
+                // No UI, profile updates, registry writes, or network requests.
+                using(var markup=Open("Window"))
+                    if(!(XamlReader.Load(markup) is Window))return 12;
+                var probe=new Downloader(AppDomain.CurrentDomain.BaseDirectory,false,delegate{},CancellationToken.None);
+                return Downloader.Total(false)>0 && probe.Offline==Path.Combine(
+                    Path.GetDirectoryName(MimiInstall.SetupFile),"Mimi-mods-files") ? 0 : 13;
+            }
+            return app.Run(new Setup().window);
         }
         catch (Exception e)
         {
+            if(check)return 14;
             MessageBox.Show(
-                "请确认系统已安装 .NET Framework 4.8，并重新下载安装器。\n" + e.Message,
-                "Mimi-mods 安装器"
+                "安装界面未能打开。请关闭安装器后重试。\n\n" + e.GetBaseException().Message,
+                "Mimi-mods 安装器",MessageBoxButton.OK,MessageBoxImage.Information
             );
+            return 15;
         }
     }
 }

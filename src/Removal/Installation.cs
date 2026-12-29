@@ -12,6 +12,9 @@ internal static class MimiInstall
     internal const string Parent = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
     internal const string Owner = "Mimi-mods.Windows.4.11";
     internal const string App = "Mimi-mods.exe";
+    // A native prerequisite check now launches Setup from a private, temporary
+    // folder. Ownership receipts must still refer to the file the user opened.
+    internal static string SetupFile=typeof(MimiInstall).Assembly.Location;
     [StructLayout(LayoutKind.Sequential)]
     struct Identity
     {
@@ -68,7 +71,7 @@ internal static class MimiInstall
     {
         try
         {
-            string exe=typeof(MimiInstall).Assembly.Location;
+            string exe=SetupFile;
             string expected=Path.Combine(folder,"Mimi-mods-Setup-"+typeof(MimiInstall).Assembly.GetName().Version+".exe");
             if(!String.Equals(exe,expected,StringComparison.OrdinalIgnoreCase))return;
             using(var f=File.OpenRead(exe))

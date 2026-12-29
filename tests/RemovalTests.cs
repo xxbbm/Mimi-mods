@@ -102,7 +102,7 @@ internal static class RemovalTests
         foreach(string f in extra)Put(f,"extra:"+f);
         string receipt=Put(Join(p.Folder,".mimi-package"),"Mimi.Offline/1\n"+String.Join("\n",extra.Select(OwnedFiles.Hash))+"\n");
         Put(extra[1],"my text");
-        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.5.exe"),"owned setup");
+        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.6.exe"),"owned setup");
         Put(setup+".mimi",OwnedFiles.Hash(setup));
         string part=Join(p.Folder,Packs+".downloading");
         using(var f=File.Open(part,FileMode.CreateNew,FileAccess.Write,FileShare.None))

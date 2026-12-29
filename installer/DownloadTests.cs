@@ -55,8 +55,8 @@ internal static class DownloadTests
                 Assert(Downloader.Source(route,part)==origin.AbsoluteUri+
                     (part.Group=="app"?Downloader.AppRelease:Downloader.Release)+part.Name,"wrong mirror URL");
         }
-        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.5/") && Downloader.Release.EndsWith("/v4.11/")
-            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.5/Mimi-mods.exe"
+        Assert(Downloader.AppRelease.EndsWith("/v4.11.2.6/") && Downloader.Release.EndsWith("/v4.11/")
+            && Downloader.SiteApp == "https://mimi.pwpxx.top/v4.11.2.6/Mimi-mods.exe"
             && Downloader.SitePack == "https://mimi.pwpxx.top/dist/v4.11/","component versions");
         int sample=Downloader.SampleSize;
         double fast=Downloader.Estimate(100663296,sample,1200,32);
@@ -75,7 +75,7 @@ internal static class DownloadTests
             new[]{5,-1,1,0}.Concat(mirrors.Where(r=>r!=1 && r!=5)).Concat(new[]{5})),"sticky source and enabled CDN");
         Assert(Downloader.Candidates(0,new int[0],false).SequenceEqual(new[]{0}.Concat(mirrors).Concat(new[]{0})),"failed probes still try all mirrors");
         Assert(Downloader.Candidates(-2,new[]{-2,0},true).Contains(-1) &&
-               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.5/Mimi-mods.exe","site alias fallback");
+               Downloader.Source(-2,Downloader.All.Last())=="https://mimi-mods.vercel.app/v4.11.2.6/Mimi-mods.exe","site alias fallback");
         var canceled=new CancellationToken(true);
         try { Downloader.Fastest("invalid","invalid",100663296,canceled); throw new Exception("expected cancellation"); }
         catch(OperationCanceledException) { }
