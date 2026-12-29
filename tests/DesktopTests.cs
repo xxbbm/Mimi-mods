@@ -29,6 +29,45 @@ internal partial class Studio
             if (status != "true") throw new Exception(code+": "+status);
         }
 
+        async Task TestCrashPreview(bool sample)
+        {
+            string src=Path.Combine(settings,@"EscapeTheBackrooms\Saved\Crashes\fixture");
+            if(sample)
+            {
+                Directory.CreateDirectory(src);
+                File.WriteAllText(Path.Combine(src,"CrashContext.runtime-xml"),
+                    "<FGenericCrashContext><RuntimeProperties><GameName>UE4-EscapeTheBackrooms</GameName>"+
+                    "<LoginId>private-ID</LoginId><ErrorMessage>EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000058</ErrorMessage>"+
+                    "<SecondsSinceStart>74</SecondsSinceStart><PCallStack>UE4SS 0x7ff900000 + beea</PCallStack>"+
+                    "</RuntimeProperties></FGenericCrashContext>");
+                Directory.CreateDirectory(Path.Combine(settings,"CrashDumps"));
+                File.WriteAllText(Path.Combine(settings,@"CrashDumps\left4dead2.exe.778.dmp"),"never-share");
+            }
+            await Check("!!pick('[data-a=exportCrashes]') && pick('[data-a=exportCrashes]').getBoundingClientRect().bottom<innerHeight","crash export entry");
+            await ExecuteScript("pick('[data-a=exportCrashes]').click()");
+            await Check("!appBusy && !!topDialog()?.el.querySelector('.crashSummary')","report preview");
+            var condition=sample?"s.includes('UE4SS+BEEA') && s.includes('求生之路 2　1 条')":"s.includes('逃离后室　0 条') && s.includes('求生之路 2　0 条')";
+            await Check("(()=>{const s=pick('.crashSummary').textContent;return !s.includes('private-ID')&&!s.includes('never-share')&&"+condition+"})()","report data");
+            if(Directory.Exists(Path.Combine(settings,"TestDesktop")))throw new Exception("silent file export");
+            await Snapshot(sample?"crash-review":"crash-empty");
+            if(sample)
+            {
+                await ExecuteScript("pick('[data-a=saveCrashes]').click()");
+                await Check("!appBusy && !!pick('[data-a=showCrashes]') && pick('.savedName').innerText.endsWith('.txt')","save report");
+                var report=Directory.GetFiles(Path.Combine(settings,"TestDesktop"),"*.txt").Single();
+                if(File.ReadAllText(report)!=summary.Text || File.ReadAllText(report).Contains("private-ID"))
+                    throw new Exception("export contents");
+                await Snapshot("crash-saved");
+                await ExecuteScript("pick('[data-a=showCrashes]').click()");
+                await Check("!appBusy","show file (isolated)");
+                await ExecuteScript("pick('[data-a=copyCrashes]').click()");
+                await Check("!appBusy","copy report (isolated)");
+            }
+            await ExecuteScript("closeDialog(true,true);toast('')");
+            await Check("!!topDialog()?.el.querySelector('.preferences')","back to preferences");
+            Console.WriteLine("PASS MM crash report, "+(sample?"both games, reviewed save, redaction and actions":"no matches, no write"));
+        }
+
         async Task TestRemovalPreview(string picture)
         {
             await Check("!!pick('[data-a=removeApp]') && pick('[data-a=removeApp]').getBoundingClientRect().bottom<innerHeight","visible uninstall entry");
@@ -164,6 +203,7 @@ internal partial class Studio
                 await ExecuteScript("toast('');pick('.brand').click()");
                 await Snapshot("settings");
                 await TestRemovalPreview("uninstall");
+                await TestCrashPreview(false);
                 await Check("topDialog().el.innerText.includes('重看教程')","settings open");
                 var preferences = new InterfacePreferences(settings);
                 if(preferences.Get("guide")!="skipped") throw new Exception("Failed to persist skip");
@@ -181,6 +221,7 @@ internal partial class Studio
                 await Check("S.look.night && !ring.dir && revealAfter===680","night switch");
                 await Snapshot("settings-night");
                 await TestRemovalPreview("uninstall-night");
+                await TestCrashPreview(true);
                 await ExecuteScript("pick('[data-a=reviewGuide]').click();pick('[data-a=guideNext]').click()");
                 await Snapshot("guide-cards-night");
                 await ExecuteScript("pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();run('night');settleTheme()");

@@ -11,8 +11,8 @@ const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
 const version='4.11.2.4'
 const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
-const expectedZip='c7cea994e3bfab3812f24bcff2a3dd5ec206c6ff3b656d82a6267625da01dee4'
-const expectedSize=340948846
+const expectedZip='680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d'
+const expectedSize=340969818
 const boundary=160*1024*1024
 const pieces=join(out,'split'), pages=join(out,'pages')
 await mkdir(pieces,{recursive:true})

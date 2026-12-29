@@ -139,6 +139,7 @@ try {
         $resources += '/resource:THIRD_PARTY\ViGEmBus.txt,Pad.BusLicense'
     }
     $sources = @(Get-ChildItem -Path src -Filter '*.cs' -File -Recurse | Sort-Object FullName | ForEach-Object { $_.FullName })
+    $sources += 'support\MultiplayerReport.cs','support\RecentCrashes.cs'
     Invoke-Compiler (@('/target:winexe','/main:Program','/out:bin\Mimi-mods.exe','/win32icon:resources\MMSJDY.ico') + $resources + $sources)
     Write-Host "Built $PSScriptRoot\bin\Mimi-mods.exe"
     if ($DesktopTest) {

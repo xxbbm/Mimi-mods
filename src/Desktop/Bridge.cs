@@ -127,6 +127,8 @@ internal partial class Studio
                     if (!testMode) AutoLocate();
                     OnReady();
                     return hello;
+                case "scanCrashes": case "saveCrashes": case "copyCrashes": case "showCrashes":
+                    return await CrashCommand(r);
                 case "downloadRelease": return await FetchRelease(r.value);
                 case "backFolder":
                 case "backScan":

@@ -126,11 +126,9 @@ internal static class MultiplayerReport
         }
         catch{return "无法读取";}
     }
-    internal static string Report(string folder,string dir)
+    internal static string Inventory(string folder,out DateTime lastWrite)
     {
         var report=new StringBuilder();
-        report.AppendLine("Mimi-mods "+Assembly.GetExecutingAssembly().GetName().Version+"  |  逃离后室联机排查");
-        report.AppendLine("文件状态以生成摘要时为准。报错可能来自更早的一次游戏。").AppendLine();
         DateTime installed=DateTime.MinValue;
         try
         {
@@ -165,7 +163,17 @@ internal static class MultiplayerReport
             if(File.Exists(GamePath.Inside(manager.Root,"Binaries/Win64/UE4SS.dll")))
                 report.AppendLine("发现旧位置的 UE4SS.dll，可能有两套加载器。");
         }
-        catch{report.AppendLine("无法唯一定位游戏或检查全部文件，仍会检查报错。可将游戏文件夹拖到排查工具上重试。");}
+        catch{report.AppendLine("无法唯一定位游戏或检查全部文件，仍会检查报错。");}
+        lastWrite=installed;
+        return report.ToString();
+    }
+    internal static string Report(string folder,string dir)
+    {
+        var report=new StringBuilder();
+        report.AppendLine("Mimi-mods "+Assembly.GetExecutingAssembly().GetName().Version+"  |  逃离后室联机排查");
+        report.AppendLine("文件状态以生成摘要时为准。报错可能来自更早的一次游戏。").AppendLine();
+        DateTime installed;
+        report.Append(Inventory(folder,out installed));
         Crash(report,dir,installed);
         report.AppendLine().AppendLine("如果愿意反馈，请补充崩溃发生在房间列表、创建房间、加入房间还是加载地图，自己是房主还是加入者。");
         return report.ToString();

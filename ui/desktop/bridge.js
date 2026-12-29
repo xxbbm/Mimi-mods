@@ -132,6 +132,34 @@ const environment={
  }
 };
 Object.assign(actions,{
+ exportCrashes:async()=>{
+   const host=topDialog();
+   if(!host||appBusy)return;
+   const report=await perform('导出崩溃记录','scanCrashes',{},{
+     line:'正在检查最近 30 天的记录…',hint:'仅在本机读取两款游戏的记录，不会上传。'
+   });
+   if(!report||topDialog()!==host)return;
+   const none=!report.back&&!report.left;
+   let line=none?'最近 30 天没找到可用记录。仍可导出当前模组状态。':'最近 30 天，每款游戏最多 5 条。';
+   const help='<div class="crashHelp"><strong>'+line+'</strong>'+
+    (report.limited?'部分记录无法读取，已跳过。':'')+'只生成文本，不含账号、完整路径或转储文件。检查后可发给作者。</div>';
+   const totals='<div class="crashTotals"><div><span>逃离后室</span><b>'+report.back+'</b></div><div><span>求生之路 2</span><b>'+report.left+'</b></div></div>';
+   const body=totals+help+'<div role="status" class="savedName" hidden translate="no"></div><pre translate="no" tabindex="0" class="crashSummary">'+esc(report.text)+'</pre>';
+   dialog('导出崩溃记录',body,B('复制摘要','copyCrashes','secondary')+B('保存到桌面','saveCrashes','primary'),{w:485,cls:'crashPanel'})
+ },
+ saveCrashes:async()=>{
+   const cur=topDialog();
+   if(appBusy||!cur?.el.querySelector('.crashSummary'))return;
+   const name=await perform(null,'saveCrashes');
+   if(!name||topDialog()!==cur)return;
+   const label=pick('.savedName',cur.el),button=pick('[data-a=saveCrashes]',cur.el);
+   label.hidden=false;label.textContent=name;
+   pick('.dialog-top h2',cur.el).textContent='已保存到桌面';
+   pick('.crashHelp',cur.el).textContent='打开文件夹，选中这份文本发给作者即可。';
+   button.dataset.a='showCrashes';button.textContent='打开文件夹'
+ },
+ copyCrashes:async()=>{if(await perform(null,'copyCrashes'))toast('已复制崩溃摘要')},
+ showCrashes:()=>perform(null,'showCrashes'),
  removeApp:()=>{if(!appBusy)notify('askRemove')},
  min:()=>{cleanDialogs();deckCtrl?.settle();notify('minimize')},
  maximize:()=>notify('maximize'),exitNow:()=>notify('quit')

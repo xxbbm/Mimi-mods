@@ -361,6 +361,16 @@ public static partial class DawnUI
             };
             Button(link, "bare");
             panel.Children.Add(link);
+            var reports=new Button {
+                Height=34, Padding=new Thickness(7,0,7,0), Margin=new Thickness(0,2,0,12),
+                HorizontalAlignment=HorizontalAlignment.Left,Content="导出崩溃记录"
+            };
+            Button(reports,"bare");
+            Fg(reports,"Txt");
+            reports.Click+=delegate{((Studio)w).ExportCrashes();};
+            var tools=new WrapPanel();
+            tools.Children.Add(reports);
+            panel.Children.Add(tools);
             var remove=new Button {
                 Height=34, Padding=new Thickness(7,0,7,0), Margin=new Thickness(0,2,0,12),
                 HorizontalAlignment=HorizontalAlignment.Left,Content="卸载 Mimi-mods"
@@ -368,7 +378,7 @@ public static partial class DawnUI
             Button(remove,"bare");
             remove.Foreground=new SolidColorBrush(Color.FromRgb(194,58,77));
             remove.Click+=delegate{((Studio)w).RequestRemoval();};
-            panel.Children.Add(remove);
+            tools.Children.Add(remove);
             link.Click += delegate
             {
                 License();

@@ -3,6 +3,7 @@ let paintPass=()=>{},onStage=null;
 const createPassRenderer=()=>()=>{},corridor={sync(){},pause(){},stop(){}};
 const embedded=parent!==window;
 const notifySite=data=>{if(embedded)parent.postMessage({mimi:1,...data},'*')};
+actions.exportCrashes=()=>info('导出崩溃记录','<p>网页不会读取电脑上的记录。请在启动器里点左上角 MM，选择「导出崩溃记录」。</p>','知道了',{w:385});
 actions.removeApp=()=>info('卸载 Mimi-mods','<p>网页只供体验。请在电脑上打开 Mimi-mods，点左上角 MM，然后选择「卸载 Mimi-mods」。</p>','知道了',{w:365});
 const environment={
  macroNote:'每次只演示一条。',
