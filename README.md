@@ -32,8 +32,8 @@
 | --- | --- |
 | 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-Setup.exe) |
 | 只玩后室，想一次下完后离线装 | [后室完整包，约 341 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-4.11.2.4-Backrooms-Offline.zip) |
-| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 9.8 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-4.11.2.4-Backrooms-Patch.zip) |
-| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 96 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-4.11.2.4-Report-Only.zip) |
+| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 9.9 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-4.11.2.4-Backrooms-Patch.zip) |
+| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 102 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods-4.11.2.4-Report-Only.zip) |
 
 完整包和补丁已附带排查工具。解压后请先阅读「使用说明」。如果需要反馈，请在检查本机生成的摘要后，只分享文本和出错步骤。请勿发送账号、存档或转储文件。工具不会自动上传资料。多人游戏仍需要网络和游戏本体。
 
