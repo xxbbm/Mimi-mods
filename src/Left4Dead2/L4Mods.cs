@@ -212,7 +212,7 @@ internal partial class Studio
             return files[n][3] + "|" + n;
         }
 
-        HashSet<string> Read(string id)
+        internal HashSet<string> Read(string id)
         {
             string n = Record(id);
             L4Pack.Guard(root, n);
@@ -471,6 +471,7 @@ internal partial class Studio
                 if (why != "")
                     throw new IOException(why);
             }
+            if (install) ManagedGames.Remember(root,true);
             ops.Commit(id, install);
         }
 

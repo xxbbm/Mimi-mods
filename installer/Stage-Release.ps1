@@ -1,6 +1,12 @@
 [CmdletBinding()]
-param([string]$PreviousLauncher,[string]$PreviousUpdate,[string]$Previous4121,[string]$Previous4122)
+param([string]$PreviousLauncher,[string]$PreviousUpdate,[string]$Previous4121,[string]$Previous4122,[string]$Previous4123)
 $ErrorActionPreference='Stop'
+if ($Previous4123) {
+    $Previous4123=(Resolve-Path -LiteralPath $Previous4123).Path
+    if ((Get-FileHash -LiteralPath $Previous4123 -Algorithm SHA256).Hash -cne 'D19FC13F6705A3021D7EFAA3F7FA496584FF513DB4FBFB159116FC693F0EE624') {
+        throw 'Expected the released Mimi-mods 4.11.2.3 executable.'
+    }
+}
 if ($Previous4122) {
     $Previous4122=(Resolve-Path -LiteralPath $Previous4122).Path
     if ((Get-FileHash -LiteralPath $Previous4122 -Algorithm SHA256).Hash -cne '615D970DCD14C3D2CD5B6448549957B6A53539F9B9FE09A7BC52DF54E088E0A3') {
@@ -29,7 +35,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $setup=Get-Item -LiteralPath bin\Mimi-mods-Setup.exe
     $app=Get-Item -LiteralPath bin\Mimi-mods.exe
-    $version='4.11.2.3'
+    $version='4.11.2.4'
     if ($setup.VersionInfo.FileVersion -ne $version -or $app.VersionInfo.FileVersion -ne $version) {
         throw 'Unexpected product version.'
     }
@@ -103,6 +109,10 @@ try {
     if($Previous4121){
         $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.1') -Force
         Copy-Item -LiteralPath $Previous4121 -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
+    }
+    if($Previous4123){
+        $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.3') -Force
+        Copy-Item -LiteralPath $Previous4123 -Destination (Join-Path $prior.FullName 'Mimi-mods.exe') -Force
     }
     if($Previous4122){
         $prior=New-Item -ItemType Directory -Path (Join-Path $web 'v4.11.2.2') -Force

@@ -361,6 +361,14 @@ public static partial class DawnUI
             };
             Button(link, "bare");
             panel.Children.Add(link);
+            var remove=new Button {
+                Height=34, Padding=new Thickness(7,0,7,0), Margin=new Thickness(0,2,0,12),
+                HorizontalAlignment=HorizontalAlignment.Left,Content="卸载 Mimi-mods"
+            };
+            Button(remove,"bare");
+            remove.Foreground=new SolidColorBrush(Color.FromRgb(194,58,77));
+            remove.Click+=delegate{((Studio)w).RequestRemoval();};
+            panel.Children.Add(remove);
             link.Click += delegate
             {
                 License();

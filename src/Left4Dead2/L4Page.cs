@@ -200,6 +200,8 @@ internal partial class Studio
             supported;
         List<string> diff;
         int task;
+        internal string GameFolder {get{return root;}}
+        internal bool Working {get{return running;}}
 
         internal static void Attach(Studio window)
         {

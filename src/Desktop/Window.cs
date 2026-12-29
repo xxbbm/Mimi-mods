@@ -183,6 +183,21 @@ internal partial class Studio
             view.Focus();
         }
 
+        internal void RequestRemoval()
+        {
+            if(RemovalWindow.FocusExisting() || closed || fallingBack)return;
+            if(!IsVisible || WindowState==WindowState.Minimized)RestoreWindow();
+            if(!loaded || busy || download!=null) {Send(new {kind="wait"});return;}
+            RemovalWindow.Open(this,delegate{
+                if(busy || download!=null)return false;
+                StopMacros();
+                quit=true;
+                Close();
+                if(!closed)quit=false;
+                return closed;
+            },back==null?null:back.Root,leftRoot,night,testMode,new InterfacePreferences(settings).Get("language"));
+        }
+
         void RequestClose()
         {
             if (!loaded) { quit = true; Close(); return; }

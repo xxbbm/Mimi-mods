@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $volumes=(Resolve-Path -LiteralPath $Volumes).Path
-$version='4.11.2.3'
+$version='4.11.2.4'
 $repo=Split-Path -Parent $PSScriptRoot
 $bin=Join-Path $repo 'bin'
 $utf8=[Text.UTF8Encoding]::new($true)
@@ -60,6 +60,21 @@ foreach($kind in 'Offline','Patch','Report-Only'){
             $tools=if($isReport){''}else{$prefix+'联机排查/'}
             Write-ZipBinary $zip ($tools+'生成联机摘要.exe') $report.FullName
         } finally { $zip.Dispose() }
+        # Only these three ancillary files can be removed from an extracted copy.
+        if (!$isReport) {
+            $reader=[IO.Compression.ZipFile]::OpenRead($tmp)
+            $hasher=[Security.Cryptography.SHA256]::Create()
+            try {
+                $records=foreach($relative in '使用说明.txt','许可与署名.txt','联机排查/生成联机摘要.exe'){
+                    $stream=$reader.GetEntry($prefix+$relative).Open()
+                    try { [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','') }
+                    finally { $stream.Dispose() }
+                }
+            }finally{$reader.Dispose();$hasher.Dispose()}
+            $zip=[IO.Compression.ZipFile]::Open($tmp,[IO.Compression.ZipArchiveMode]::Update,[Text.Encoding]::UTF8)
+            try { Write-ZipText $zip ($prefix+'.mimi-package') ("Mimi.Offline/1"+[char]10+($records -join [char]10)) }
+            finally { $zip.Dispose() }
+        }
         Move-Item -LiteralPath $tmp -Destination $target -Force
         Write-Host "Built $target"
     } finally { if (Test-Path -LiteralPath $tmp) {Remove-Item -LiteralPath $tmp -Force} }

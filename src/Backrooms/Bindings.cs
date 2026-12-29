@@ -782,17 +782,24 @@ internal sealed class InputStore
         {
             Stage(text, data);
             CheckFresh();
-            if (existed)
+            var receipt=ManagedGames.Profile!=null ? new ConfigSnapshot(PathName) : null;
+            if(receipt!=null)receipt.Record(existed,snapshot,data,existed || !CanUndo ? Backup : null);
+            try
             {
-                File.Replace(text, PathName, Backup);
-            }
-            else
-            {
-                if (!CanUndo)
+                if (existed)
                 {
-                    Stage(Backup, new byte[0]);
+                    File.Replace(text, PathName, Backup);
                 }
-                File.Move(text, PathName);
+                else
+                {
+                    if (!CanUndo) Stage(Backup, new byte[0]);
+                    File.Move(text, PathName);
+                }
+            }
+            catch
+            {
+                if(receipt!=null)receipt.CancelIfUnchanged(existed,snapshot);
+                throw;
             }
             Package.Check(SafeRead(PathName).SequenceEqual(data), "键位校验失败，请检查备份文件。");
             Reload();

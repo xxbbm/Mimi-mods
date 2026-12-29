@@ -177,6 +177,7 @@ internal partial class Studio
                 throw new IOException("仅能更改此安装器安装的星月夜模组。");
             if (wanted != 0 && !current.ready)
                 throw new IOException("请先在求生之路 2 分区安装 L4N。");
+            if (wanted != 0) ManagedGames.Remember(root,true);
             current.Commit(wanted);
         }
 

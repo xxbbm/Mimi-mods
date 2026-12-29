@@ -253,6 +253,7 @@ internal partial class Studio
                     lines.Add(n + "|" + old);
                 }
                 File.WriteAllLines(P(temp, "backup.txt"), lines);
+                ManagedGames.Remember(root, true);
                 Directory.Move(temp, dir);
                 try
                 {

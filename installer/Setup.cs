@@ -20,8 +20,8 @@ using Shape = System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("Mimi-mods 在线安装器")]
 [assembly: AssemblyProduct("Mimi-mods")]
-[assembly: AssemblyFileVersion("4.11.2.3")]
-[assembly: AssemblyVersion("4.11.2.3")]
+[assembly: AssemblyFileVersion("4.11.2.4")]
+[assembly: AssemblyVersion("4.11.2.4")]
 
 internal sealed partial class Setup
 {
@@ -640,14 +640,27 @@ internal sealed partial class Setup
         try
         {
             await Task.Run(
-                () =>
-                    Downloader.Install(
-                        folder,
-                        includeL4,
-                        (received, all, status) =>
-                            window.Dispatcher.BeginInvoke(new Action(() => Progress(received, all, status))),
-                        token
-                    )
+                () => {
+                    using(var gate=new Mutex(false,MimiInstall.InstallGate))
+                    {
+                        bool held=false;
+                        try
+                        {
+                            try {held=gate.WaitOne(0);}catch(AbandonedMutexException){held=true;}
+                            if(!held) throw new IOException("安装或卸载正在进行，请稍后重试。");
+                            Downloader.Install(
+                                folder,
+                                includeL4,
+                                (received, all, status) =>
+                                    window.Dispatcher.BeginInvoke(new Action(() => Progress(received, all, status))),
+                                token
+                            );
+                            MimiInstall.Register(folder);
+                            MimiInstall.RememberSetup(folder);
+                        }
+                        finally {if(held)gate.ReleaseMutex();}
+                    }
+                }
             );
             success = true;
         }

@@ -29,6 +29,29 @@ internal partial class Studio
             if (status != "true") throw new Exception(code+": "+status);
         }
 
+        async Task TestRemovalPreview(string picture)
+        {
+            await Check("!!pick('[data-a=removeApp]') && pick('[data-a=removeApp]').getBoundingClientRect().bottom<innerHeight","visible uninstall entry");
+            await ExecuteScript("pick('[data-a=removeApp]').click()");
+            for(int i=0;i<30 && !RemovalWindow.Active;i++)await Task.Delay(70);
+            var prompt=Application.Current.Windows.OfType<RemovalWindow>().Single();
+            await Task.Delay(320);
+            if(!prompt.IsVisible || prompt.ActualHeight<200 || IsEnabled)throw new Exception("native uninstall dialog");
+            if(!String.IsNullOrEmpty(DesktopTests.Pictures))
+            {
+                var image=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(prompt.ActualWidth),
+                    (int)Math.Ceiling(prompt.ActualHeight),96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                image.Render(prompt);
+                var png=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+                using(var file=File.Create(Path.Combine(DesktopTests.Pictures,picture+".png"))) png.Save(file);
+            }
+            prompt.Close();
+            if(RemovalWindow.Active || !IsEnabled)throw new Exception("cancel did not return to settings");
+            await Check("topDialog().el.innerText.includes('卸载 Mimi-mods')","cancel preserved settings");
+            Console.WriteLine("PASS "+picture+" native removal preview, cancellation and no changes");
+        }
+
         async Task Snapshot(string name)
         {
             if (String.IsNullOrEmpty(DesktopTests.Pictures)) return;
@@ -140,6 +163,7 @@ internal partial class Studio
                 await Check("!topDialog() && !tutorial && !workspace.inert","skip");
                 await ExecuteScript("toast('');pick('.brand').click()");
                 await Snapshot("settings");
+                await TestRemovalPreview("uninstall");
                 await Check("topDialog().el.innerText.includes('重看教程')","settings open");
                 var preferences = new InterfacePreferences(settings);
                 if(preferences.Get("guide")!="skipped") throw new Exception("Failed to persist skip");
@@ -156,6 +180,7 @@ internal partial class Studio
                 await ExecuteScript("many('.prefLine .seg button')[1].click();pick('[data-a=prefNight]').click()");
                 await Check("S.look.night && !ring.dir && revealAfter===680","night switch");
                 await Snapshot("settings-night");
+                await TestRemovalPreview("uninstall-night");
                 await ExecuteScript("pick('[data-a=reviewGuide]').click();pick('[data-a=guideNext]').click()");
                 await Snapshot("guide-cards-night");
                 await ExecuteScript("pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();pick('[data-a=guideNext]').click();run('night');settleTheme()");
@@ -237,7 +262,8 @@ internal static class DesktopTests
         {
             if (args.Length > 0 && !String.IsNullOrWhiteSpace(args[0]))
                 Pictures=Directory.CreateDirectory(args[0]).FullName;
-            string settings=Path.Combine(Path.GetTempPath(),"Mimi-UI-"+Guid.NewGuid().ToString("N"));
+            string trial=Path.Combine(Path.GetTempPath(),"Mimi-UI-"+Guid.NewGuid().ToString("N"));
+            string settings=Path.Combine(trial,@"Local\MMSJDY\ModManager");
             Directory.CreateDirectory(settings);
             Console.WriteLine("Isolated desktop test folder: "+settings);
             Package.Load();
@@ -250,6 +276,20 @@ internal static class DesktopTests
             window.Left=SystemParameters.VirtualScreenLeft-window.Width-24;
             window.Top=SystemParameters.VirtualScreenTop;
             application.Run(window);
+            if(Environment.ExitCode==0)
+            {
+                var folder=Path.Combine(trial,"Mimi-mods");
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder,MimiInstall.App),"fixture");
+                var plan=new RemovalPlan(folder,Path.Combine(trial,"Local"),Path.Combine(trial,"Desktop"));
+                if(plan.Profile!=settings || !Directory.Exists(Path.Combine(settings,@"Browser\Profile")))
+                    throw new Exception("test browser location");
+                plan.Preflight();
+                plan.Apply(delegate{});
+                if(Directory.Exists(Path.Combine(settings,@"Browser\Profile")) || OwnedFiles.Hash(plan.Loader)!=RemovalPlan.LoaderHash)
+                    throw new Exception("WebView data not cleaned or loaded component changed");
+                Console.WriteLine("PASS real WebView profile removed after host exit, loaded DLL reserved for finalizer");
+            }
             return Environment.ExitCode;
         }
         catch(Exception ex){ Console.Error.WriteLine(ex); return 1; }

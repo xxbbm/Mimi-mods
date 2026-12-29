@@ -9,10 +9,10 @@ import assert from 'node:assert/strict'
 
 const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
-const version='4.11.2.3'
+const version='4.11.2.4'
 const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
-const expectedZip='d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa'
-const expectedSize=340924486
+const expectedZip='c7cea994e3bfab3812f24bcff2a3dd5ec206c6ff3b656d82a6267625da01dee4'
+const expectedSize=340948846
 const boundary=160*1024*1024
 const pieces=join(out,'split'), pages=join(out,'pages')
 await mkdir(pieces,{recursive:true})
@@ -57,15 +57,23 @@ for (const [start,end] of [[0,boundary-1],[boundary,expectedSize-1]]) {
 }
 assert.equal(combined.digest('hex'),expectedZip)
 catalog['/releases/download/v'+version+'/'+archive]={size:expectedSize,sha:expectedZip,chunks}
-assert.equal(uploads.reduce((sum,u)=>sum+u.size,0),3443202370)
+const total=uploads.reduce((sum,u)=>sum+u.size,0)
+assert.equal(total,3102277884+expectedSize)
 await writeFile(join(out,'upload-local.json'),JSON.stringify(uploads,null,2))
 await writeFile(join(out,'catalog.json'),JSON.stringify(catalog,null,2))
-console.log('Validated',uploads.length,'private objects,',Object.keys(catalog).length,'download paths, 3443202370 bytes')
+console.log('Validated',uploads.length,'private objects,',Object.keys(catalog).length,'download paths,',total,'bytes')
 if (!process.argv.includes('--objects-only')) {
   const handler=await readFile(new URL('./download-worker.mjs',import.meta.url),'utf8')
   const marker='/* RELEASE_FILES */ {}'
   assert.ok(handler.includes(marker))
-  await writeFile(join(pages,'_worker.js'),handler.replace(marker,JSON.stringify(catalog)))
+  // Keep working 4.11.2.3 download links and partial transfers during the rollout.
+  // These two existing R2 objects do not need to be uploaded again.
+  const prior='Mimi-mods-4.11.2.3-Backrooms-Offline.zip'
+  const served={...catalog,['/releases/download/v4.11.2.3/'+prior]:{
+    size:340924486,sha:'d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa',
+    chunks:[[prior+'.001',167772160],[prior+'.002',173152326]]
+  }}
+  await writeFile(join(pages,'_worker.js'),handler.replace(marker,JSON.stringify(served)))
   await writeFile(join(pages,'404.html'),'<!doctype html><title>Not found</title>')
   console.log('Ready for Cloudflare Pages direct upload')
 }

@@ -92,6 +92,7 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '.cache\enabled.txt'),[byte[]]@())
     $resources = @(
         '/resource:.cache\desktop.html,Mimi.Window',
+        '/resource:src\Removal\Finish.ps1,Mimi.Finish',
         '/resource:.cache\Microsoft.Web.WebView2.Core.dll,Web.Core',
         '/resource:.cache\Microsoft.Web.WebView2.Wpf.dll,Web.Wpf',
         '/resource:.cache\WebView2Loader.dll,Web.Loader',
@@ -147,11 +148,12 @@ try {
     }
     if ($Test) {
         $mapping = @($sources | Where-Object { $_ -like '*\Mapping\*' })
-        foreach ($suite in 'Hold','Model','Runner','Integration','Serial','Launcher') {
+        foreach ($suite in 'Hold','Model','Runner','Integration','Serial','Launcher','Removal') {
             $name = $suite + 'Tests'
             $opts = @('/target:exe',"/out:bin\$name.exe","tests\$name.cs")
-            if ($suite -eq 'Launcher') {
-                Invoke-Compiler ($opts + '/main:LauncherTests' + $resources + $sources)
+            if ($suite -eq 'Launcher' -or $suite -eq 'Removal') {
+                if ($suite -eq 'Removal') { $opts += '/define:REMOVAL_TESTS' }
+                Invoke-Compiler ($opts + "/main:$name" + $resources + $sources)
             } else {
                 Invoke-Compiler ($opts + "/main:PadMapping.$name" + ('/define:' + $suite.ToUpperInvariant() + '_TESTS') + $mapping)
             }

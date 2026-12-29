@@ -156,6 +156,7 @@ internal partial class Studio
                     }
                     if (!held)
                         throw new IOException("另一个安装窗口正在处理模组，请稍后重新校验。");
+                    if (wanted != 0) ManagedGames.Remember(root,true);
                     Commit(root, wanted);
                 }
                 finally

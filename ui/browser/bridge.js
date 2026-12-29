@@ -3,6 +3,7 @@ let paintPass=()=>{},onStage=null;
 const createPassRenderer=()=>()=>{},corridor={sync(){},pause(){},stop(){}};
 const embedded=parent!==window;
 const notifySite=data=>{if(embedded)parent.postMessage({mimi:1,...data},'*')};
+actions.removeApp=()=>info('卸载 Mimi-mods','<p>网页只供体验。请在电脑上打开 Mimi-mods，点左上角 MM，然后选择「卸载 Mimi-mods」。</p>','知道了',{w:365});
 const environment={
  macroNote:'每次只演示一条。',
  padNote:'仅演示设备切换。',

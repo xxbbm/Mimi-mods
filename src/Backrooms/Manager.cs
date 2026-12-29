@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-internal sealed class Manager
+internal sealed partial class Manager
 {
     private const string History = ".mmsjdy-mods-backups";
 
@@ -398,11 +398,12 @@ internal sealed class Manager
         return text;
     }
 
-    private void ValidateUndo(string dir, List<Change> items, bool pending)
+    private void ValidateUndo(string dir, List<Change> items, bool pending, HashSet<string> keep)
     {
         for (int i = 0; i < items.Count; i++)
         {
             Change change = items[i];
+            if (keep != null && keep.Contains(change.A.Rel)) continue;
             string text = Package.Finger(Target(change.A));
             if (!pending || !(text == change.Old))
             {
@@ -421,12 +422,12 @@ internal sealed class Manager
         }
     }
 
-    private void Undo(string journal, Action<int> report)
+    private void Undo(string journal, Action<int> report, HashSet<string> keep = null)
     {
         Guard();
         string directoryName = System.IO.Path.GetDirectoryName(journal);
         List<Change> list = Read(journal);
-        ValidateUndo(directoryName, list, System.IO.Path.GetFileName(journal) == "pending");
+        ValidateUndo(directoryName, list, System.IO.Path.GetFileName(journal) == "pending", keep);
         string text = System.IO.Path.Combine(directoryName, "pending");
         if (!Eq.Equals(journal, text))
         {
@@ -435,6 +436,7 @@ internal sealed class Manager
         for (int num = list.Count - 1; num >= 0; num--)
         {
             Change change = list[num];
+            if (keep != null && keep.Contains(change.A.Rel)) continue;
             string text2 = Target(change.A);
             string text3 = Package.Finger(text2);
             if (!(text3 == change.Old))
@@ -494,6 +496,7 @@ internal sealed class Manager
         }
         string text3 = System.IO.Path.Combine(text, "prepared");
         Package.WriteFile(text3, string.Join("\r\n", plan.Work.Select((Change c) => c.Record)) + "\r\n");
+        ManagedGames.Remember(Root, false);
         File.Move(text3, text2);
         try
         {

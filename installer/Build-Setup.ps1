@@ -30,7 +30,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $app.Directory.FullName 'older.txt'),($older -join [char]10),[Text.Encoding]::ASCII)
     $common = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/utf8output',
         '/r:System.Core.dll','/resource:bin\release.txt,Mimi.Parts',
-        '/resource:bin\older.txt,Mimi.KnownLaunchers','installer\Downloader.cs','installer\InstallLocation.cs')
+        '/resource:bin\older.txt,Mimi.KnownLaunchers','installer\Downloader.cs','installer\InstallLocation.cs','src\Removal\Installation.cs')
     $ui = @("/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll",
         "/r:$fx\WPF\PresentationFramework.dll",'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',
         '/r:System.Drawing.dll','/win32icon:resources\MMSJDY.ico',

@@ -132,6 +132,7 @@ const environment={
  }
 };
 Object.assign(actions,{
+ removeApp:()=>{if(!appBusy)notify('askRemove')},
  min:()=>{cleanDialogs();deckCtrl?.settle();notify('minimize')},
  maximize:()=>notify('maximize'),exitNow:()=>notify('quit')
 });

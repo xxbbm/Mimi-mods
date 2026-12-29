@@ -65,8 +65,10 @@ internal partial class Studio
         async void Dispatch(Request r)
         {
             if (closed || fallingBack || (!loaded && r.action != "hello")) return;
+            if (RemovalWindow.Active && r.action!="panic") return;
             switch (r.action)
             {
+                case "askRemove": RequestRemoval(); return;
                 case "minimize": Park(); return;
                 case "maximize":
                     WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;

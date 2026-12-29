@@ -12,7 +12,7 @@ internal partial class Studio
         const string Name = @"left4dead2\addonlist.txt";
         static readonly Regex row = new Regex("^\\s*\"([^\"]+)\"\\s+\"([01])\"\\s*(?://.*)?$");
 
-        static Encoding Codec(byte[] bytes)
+        internal static Encoding Codec(byte[] bytes)
         {
             if (bytes.Length >= 2 && bytes[0] == 255 && bytes[1] == 254)
                 return Encoding.Unicode;
@@ -142,6 +142,8 @@ internal partial class Studio
                 placed = true;
                 if (!Same(File.ReadAllBytes(file), bytes))
                     throw new IOException("附加组件排序校验失败。");
+                if (ManagedGames.Profile!=null)
+                    new ConfigSnapshot(file,Path.GetDirectoryName(old)).Record(existed,original,bytes,existed ? old : null);
             }
             catch
             {

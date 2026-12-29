@@ -22,9 +22,9 @@ internal sealed class Downloader
         "https://git.yylx.win/", "https://gh.dpik.top/", "https://proxy.gitwarp.top/",
         "https://hub.glowp.xyz/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.3/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.3/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.3/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.4/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.4/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
     internal string Offline = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mimi-mods-files");
@@ -243,8 +243,11 @@ internal sealed class Downloader
                 throw new IOException("这里已有不同版本的 " + filename + "。请换一个文件夹，或先把原文件移走。");
         }
 
-        using (var output = new FileStream(stage, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        bool created = !File.Exists(stage);
+        string identity;
+        using (var output = new FileStream(stage, created ? FileMode.CreateNew : FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
+            identity=MimiInstall.MarkPart(output,created);
             if (output.Length > length)
                 throw new IOException("这里有其他未完成的下载，请换一个文件夹。");
             CheckSpace(length - output.Length);
@@ -268,13 +271,13 @@ internal sealed class Downloader
             output.Flush(true);
         }
         token.ThrowIfCancellationRequested();
-        if (!upgrade) { File.Move(stage, target); return; }
+        if (!upgrade) { File.Move(stage, target); MimiInstall.ForgetPart(stage,identity); return; }
         // Recheck just before the atomic swap. A failed replacement leaves
         // the verified download in place for the next attempt.
         RejectLinks(stage);
         if (!CanUpdate(folder))
             throw new IOException("原启动器已被修改，请核对安装目录后重试。");
-        try { File.Replace(stage, target, null); }
+        try { File.Replace(stage, target, null); MimiInstall.ForgetPart(stage,identity); }
         catch (IOException e) { throw new IOException("请先退出正在运行的 Mimi-mods，再重试更新。", e); }
         catch (UnauthorizedAccessException e) { throw new IOException("请先退出正在运行的 Mimi-mods，再重试更新。", e); }
     }
@@ -415,7 +418,7 @@ internal sealed class Downloader
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.3";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.4";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -743,7 +746,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.3";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.4";
         req.Timeout = 6000;
         req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;

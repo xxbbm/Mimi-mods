@@ -1859,7 +1859,7 @@ internal partial class Studio : Window
                 e.Cancel = true;
             }
             else if (
-                keyStore != null
+                !RemovalWindow.Leaving && keyStore != null
                 && keyStore.Model.Changes > 0
                 && !Ask("按键尚未保存", "退出会放弃本次按键修改。", "放弃并退出")
             )
@@ -2080,6 +2080,23 @@ internal partial class Studio : Window
     private bool Ask(string title, string message, string ok = "确认")
     {
         return Dialog(title, message, ok, true);
+    }
+
+    internal void RequestRemoval()
+    {
+        if(RemovalWindow.FocusExisting())return;
+        var left=pages[3].Tag as L4Page;
+        if(busy || turning || (left!=null && left.Working))
+        {
+            System.Windows.MessageBox.Show(this,"操作还没结束，请稍后重试。","Mimi-mods");return;
+        }
+        if(!IsVisible)Show();
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        RemovalWindow.Open(this,delegate{
+            if(busy || turning || (left!=null && left.Working))return false;
+            Close();
+            return !System.Windows.Application.Current.Windows.Cast<Window>().Contains(this);
+        },manager==null?null:manager.Root,left==null?null:left.GameFolder,false,testing);
     }
 
     internal static void Setup()
