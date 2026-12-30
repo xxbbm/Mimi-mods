@@ -30,12 +30,17 @@ internal partial class Studio
                 EndCapture();
                 if (File.Exists(keyStore.PathName) || keyStore.CanUndo) throw new Exception("WPF cancel wrote a file");
                 StartCapture("Crouch");
-                RecordKey("F9");
+                ((System.Windows.Controls.Button)keyChips.Children[0]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                if (confirmKey.IsEnabled || capturedKeys.Count != 0) throw new Exception("WPF empty selection");
                 captureWheel.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                RecordKey("RightMouseButton");
+                RecordKey("MouseScrollDown");
+                if (keyChips.Children.Count != 3 || !captureWarning.Text.Contains("次要操作"))
+                    throw new Exception("WPF duplicate key or missed conflict");
                 confirmKey.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-                if (capturing || !keyStore.CanUndo || Model.Get("Crouch").Summary != "滚轮双向" ||
-                    !Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown" }))
-                    throw new Exception("WPF one-click wheel assignment");
+                if (capturing || !keyStore.CanUndo || Model.Get("Crouch").Summary != "滚轮双向  /  鼠标右键" ||
+                    !Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown", "RightMouseButton" }))
+                    throw new Exception("WPF wheel and right click assignment");
                 WriteKeys(true);
                 if (!Model.Get("Crouch").Keys.SequenceEqual(new[] { "LeftControl" }))
                     throw new Exception("WPF key backup restore");
@@ -139,6 +144,36 @@ internal static class LauncherTests
         catch (InvalidOperationException) { refused = true; }
         Verify(refused && store.Model.Changes == 0 && File.ReadAllText(file).EndsWith("; changed by game\n"),
             "failed edit cannot leak into the next assignment");
+
+        file = Path.Combine(dir, "MultipleKeys.ini");
+        File.WriteAllText(file, keep + "ActionMappings=(ActionName=\"Crouch\",bCtrl=True,Key=F4)\n", Encoding.Unicode);
+        original = File.ReadAllBytes(file);
+        store = new InputStore(file);
+        MustReject(() => store.ReplaceBinding("Crouch"), "cannot save an empty selection");
+        MustReject(() => store.ReplaceBinding("Crouch", "F7", "InvalidKey"), "reject the entire invalid selection");
+        MustReject(() => store.ReplaceBinding("Crouch", "Ctrl+F5"), "cannot inject unexpected modifiers");
+        Verify(store.Model.Changes == 0 && !store.CanUndo && File.ReadAllBytes(file).SequenceEqual(original), "no partial changes");
+        store.ReplaceBinding("Crouch", "Ctrl+F4", "RightMouseButton");
+        Verify(new InputStore(file).Model.Get("Crouch").Keys.SequenceEqual(new[]{"Ctrl+F4","RightMouseButton"}),
+            "preserve existing modifier chord when adding a button");
+        store.Undo();
+        var tokens = store.Model.Actions.Where(a => a.Group != "其他").Select(a => a.Token).ToArray();
+        Verify(tokens.Length == 27, "all keyboard/mouse actions");
+        var expected = new[] { "MouseScrollUp", "MouseScrollDown", "RightMouseButton" };
+        foreach (var token in tokens)
+        {
+            store.ReplaceBinding(token, "MouseWheelAxis", "RightMouseButton", "MouseScrollUp", "RightMouseButton");
+            store = new InputStore(file);
+            // A retained key stays on its original line in Input.ini, even
+            // when the player chose that key last. All three must occur once.
+            var saved = store.Model.Get(token).Keys;
+            Verify(saved.Count == expected.Length && expected.All(saved.Contains),
+                "persist multi-key selection for " + token + " (" + String.Join(",", saved) + ")");
+            Verify(File.ReadAllBytes(store.Backup).SequenceEqual(original), "single backup for " + token);
+            store.Undo();
+            Verify(File.ReadAllBytes(file).SequenceEqual(original), "exact undo for " + token);
+        }
+        Console.WriteLine("PASS wheel + right click round-trip and undo for all 27 actions");
     }
 
     private static void MustReject(Action op, string label)

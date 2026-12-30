@@ -365,9 +365,11 @@ internal partial class Studio : Window
     private InputStore keyStore;
 
     private BindAction chosen;
-    private string capturedKey;
+    private readonly List<string> capturedKeys = new List<string>();
+    private readonly WrapPanel keyChips = new WrapPanel();
+    private ScrollViewer keyChipsScroll;
     private bool capturing;
-    private TextBlock keyStatus, captureTitle, captureOld, capturePreview, capturePrompt, captureWarning;
+    private TextBlock keyStatus, captureTitle, capturePreview, capturePrompt, captureWarning;
     private Border captureScreen;
     private System.Windows.Controls.Button recover, confirmKey, captureWheel;
     private readonly DispatcherTimer escapeHold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
@@ -2631,7 +2633,7 @@ internal partial class Studio : Window
         var page = Rows(-42, 1, -52);
         page.Margin = new Thickness(19, 0, 19, 4);
         Put(page, Line(Pad(I("key", 19, "Accent"), 4, 0, 10),
-            T("点击动作，按下键盘或鼠标按键，再点「确认保存」。", 13.5, "Muted")));
+            T("点击动作可绑定多个按键。每个按键都能单独触发。", 13.5, "Muted")));
 
         var groups = GridOf(1, -12, 1, -12, 1);
         Put(groups, KeyColumn("移动", "guide", "Crouch", "Jump", "Sprint", "MoveForward+",
@@ -2688,6 +2690,8 @@ internal partial class Studio : Window
             bool bound = action.Keys.Count != 0;
             var label = T(action.Summary, 13, bound ? "Txt" : "Muted", bound);
             label.TextAlignment = TextAlignment.Center;
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
             var cap = Box(label, bound ? "Raised" : null, 8);
             cap.Padding = new Thickness(9, 4, 9, 4);
             cap.MinWidth = 33;
@@ -2707,8 +2711,16 @@ internal partial class Studio : Window
         var close = Put(top, Btn("", EndCapture, "Bare", "close", "关闭", 15), 1);
         DawnUI.Button(close, "bare");
         Put(sheet, top);
-        captureOld = Put(sheet, Pad(Note("", 13), 0, 10, 0, 12), 0, 1);
-        captureOld.MaxHeight = 64;
+        var selected = GridOf(1, 0);
+        keyChipsScroll = Scroll(keyChips);
+        keyChipsScroll.MaxHeight = 106;
+        Put(selected, keyChipsScroll);
+        Put(selected, Btn("清空", delegate {
+            escapeHold.Stop();
+            capturedKeys.Clear();
+            RefreshCapture();
+        }, "Bare"), 1);
+        Put(sheet, Pad(selected, 0, 10, 0, 12), 0, 1);
         var field = Rows(0, 0, 0);
         capturePreview = Put(field, T("", 21, "Accent", true));
         capturePrompt = Put(field, Pad(T("", 14), 0, 11, 0, 8), 0, 1);
@@ -2733,7 +2745,7 @@ internal partial class Studio : Window
 
         var panel = Box(sheet, "Bg", 22, true);
         panel.Padding = new Thickness(22, 18, 22, 20);
-        panel.Width = 454;
+        panel.Width = 510;
         panel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
         panel.VerticalAlignment = VerticalAlignment.Center;
         captureScreen = Box(panel, null, 0);
@@ -2764,14 +2776,10 @@ internal partial class Studio : Window
         if (capturing || busy || active != 1) return;
         chosen = Model.Get(token);
         capturing = true;
-        capturedKey = null;
+        capturedKeys.Clear();
+        capturedKeys.AddRange(BindKeys.Selection(chosen, chosen.Keys));
         captureTitle.Text = chosen.Title;
-        captureOld.Text = "当前按键   " + chosen.Summary;
-        capturePreview.Text = "按下新键";
-        capturePrompt.Text = "也可以点击鼠标、滚动滚轮";
-        captureWarning.Visibility = Visibility.Collapsed;
-        confirmKey.IsEnabled = false;
-        Fore(captureWheel, "Txt");
+        RefreshCapture();
         captureScreen.Visibility = Visibility.Visible;
         captureScreen.Focus();
         Fade(captureScreen, 0, 1, 140);
@@ -2784,42 +2792,62 @@ internal partial class Studio : Window
         captureScreen.Visibility = Visibility.Collapsed;
         actionButtons[chosen.Token].Focus();
         chosen = null;
-        capturedKey = null;
+        capturedKeys.Clear();
+        keyChips.Children.Clear();
     }
 
     private void RecordKey(string id)
     {
         if (!capturing) return;
         escapeHold.Stop();
-        capturedKey = id;
-        Fore(captureWheel, id == "MouseWheelAxis" ? "Accent" : "Txt");
         if (id == null)
         {
-            confirmKey.IsEnabled = false;
-            capturePreview.Text = "按下新键";
+            RefreshCapture();
             capturePrompt.Text = "不支持这个键，请换一个。";
-            captureWarning.Visibility = Visibility.Collapsed;
             return;
         }
-        var next = BindKeys.SingleChoice(id);
-        var conflicts = Model.Shared(chosen, next);
-        bool same = new HashSet<string>(chosen.Keys).SetEquals(next);
-        confirmKey.IsEnabled = !same;
-        capturePreview.Text = BindKeys.Pretty(id);
-        capturePrompt.Text = same ? "已是当前按键。" : "按错了？直接按另一个键即可。";
-        captureWarning.Visibility = !same && conflicts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        captureWarning.Text = "与「" + String.Join("、", conflicts) + "」共用按键，可能同时触发。";
+        var added = BindKeys.SingleChoice(id).Except(capturedKeys).ToArray();
+        capturedKeys.AddRange(added);
+        RefreshCapture(id);
+        if (added.Length == 0) capturePrompt.Text = "已是当前按键。";
+        else keyChipsScroll.ScrollToBottom();
+    }
+
+    private void RefreshCapture(string last = null)
+    {
+        keyChips.Children.Clear();
+        foreach (string key in capturedKeys)
+        {
+            string item = key;
+            var chip = Btn(BindKeys.Pretty(item) + "   ×", delegate {
+                escapeHold.Stop();
+                capturedKeys.Remove(item);
+                RefreshCapture();
+            }, "Soft", null, "移除 " + BindKeys.Pretty(item));
+            chip.Margin = new Thickness(0, 0, 6, 5);
+            keyChips.Children.Add(chip);
+        }
+        var conflicts = Model.Shared(chosen, capturedKeys.ToArray());
+        bool empty = capturedKeys.Count == 0;
+        bool same = new HashSet<string>(BindKeys.Selection(chosen, chosen.Keys)).SetEquals(capturedKeys);
+        confirmKey.IsEnabled = !empty && !same;
+        Fore(captureWheel, BindKeys.SingleChoice("MouseWheelAxis").All(capturedKeys.Contains) ? "Accent" : "Txt");
+        capturePreview.Text = last == null ? "按下新键" : BindKeys.Pretty(last);
+        capturePrompt.Text = last == null ? "也可以点击鼠标、滚动滚轮" : "继续按键即可添加，点 × 单独移除。";
+        captureWarning.Visibility = empty || conflicts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        captureWarning.Text = empty ? "请至少保留一个按键。" :
+            "与「" + String.Join("、", conflicts) + "」共用按键，可能同时触发。";
     }
 
     private void WriteKeys(bool undoKeys)
     {
-        if (!undoKeys && (!capturing || capturedKey == null || !confirmKey.IsEnabled)) return;
+        if (!undoKeys && (!capturing || capturedKeys.Count == 0 || !confirmKey.IsEnabled)) return;
         try
         {
             if (undoKeys) keyStore.Undo();
             else
             {
-                keyStore.ReplaceBinding(chosen.Token, capturedKey);
+                keyStore.ReplaceBinding(chosen.Token, capturedKeys.ToArray());
                 EndCapture();
             }
             RefreshKeyRows();
@@ -2870,6 +2898,7 @@ internal partial class Studio : Window
 
     private void WheelPressed(object sender, MouseWheelEventArgs e)
     {
+        if (capturing && keyChipsScroll.IsMouseOver && keyChipsScroll.ScrollableHeight > 0) return;
         if (capturing && e.Delta != 0)
         {
             e.Handled = true;

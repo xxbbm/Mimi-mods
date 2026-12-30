@@ -18,7 +18,9 @@ Object.assign(glyphs,{
 });
 const wheelPair=['滚轮向上','滚轮向下'];
 const bindingValues=key=>key==='滚轮双向'?wheelPair.slice():[key];
+const expandKeys=values=>[...new Set(values.flatMap(bindingValues))];
 function bindingLabels(values){
+ values=expandKeys(values);
  if(!wheelPair.every(x=>values.includes(x)))return values;
  return [...new Set(values.map(x=>wheelPair.includes(x)?'滚轮双向':x))]
 }
@@ -30,9 +32,9 @@ function bindingText(values){
 function renderKeys(){
  const k=S.keys;
  const row=i=>B('<span>'+esc(DATA.kb[i][1])+'</span><span class="kValue trim">'+bindingText(k.data[i])+'</span>',
-   'kSel/'+i,'kRow','','aria-haspopup="dialog"');
+   'kSel/'+i,'kRow','','aria-haspopup="dialog" title="'+esc(bindingLabels(k.data[i]).join(' / '))+'"');
  const column=([title,icon,ids])=>`<section class="sheet kColumn"><h3>${I(icon,19)}${title}</h3>${ids.map(row).join('')}</section>`;
- sub.innerHTML=`<div class="keysLayout"><div class="kGuide row">${I('keyboard',19)}点击动作，按下键盘或鼠标按键，再点「确认保存」。</div>
+ sub.innerHTML=`<div class="keysLayout"><div class="kGuide row">${I('keyboard',19)}点击动作可绑定多个按键。每个按键都能单独触发。</div>
   <div class="kColumns">${bindingColumns.map(column).join('')}</div>
   <div class="between kBottom"><span class="note">请先退出游戏。保存时会自动备份原键位。</span>
   ${B('恢复备份','keyBackup','quiet','undo',dis(!k.backup))}</div></div>`
@@ -52,43 +54,58 @@ function bindingKeyboard(e){
 }
 function editBinding(i){
  if(appBusy||topDialog()||!bindingIds.includes(i))return;
- const k=S.keys,current=k.data[i],hint='短按 Esc 取消，长按 Esc 绑定';
- const body=`<div class="kBefore row"><span>当前按键</span><strong>${bindingText(current)}</strong></div>
+ const k=S.keys,current=expandKeys(k.data[i]),draft=current.slice();
+ const hint='短按 Esc 取消，长按 Esc 绑定';
+ const body=`<div class="kBefore between"><span>已选按键</span>${B('清空','keyClear','kClear')}</div>
+  <div class="kChips" role="group" aria-label="已选按键"></div>
   <div class="kCapture" role="status" aria-live="polite" aria-atomic="true">
    <div class="kPreview">${I('keyboard',30)}</div><strong>按下新键，或点击鼠标、滚动滚轮</strong>
   </div>
   <div class="kFeedback note" role="status">${hint}</div>`;
  const controls=B('滚轮双向','keyWheel','btn kWheel','wheel','aria-pressed="false"')+
   B('取消','dismiss','quiet')+B('确认保存','keySave','primary','check','disabled');
- let choice='',hold=0;
+ let hold=0;
  function clearHold(){clearTimeout(hold);hold=0}
- const modal=dialog(esc(DATA.kb[i][1]),body,controls,{cls:'kDialog',w:454,cleanup:()=>{
+ const modal=dialog(esc(DATA.kb[i][1]),body,controls,{cls:'kDialog',w:510,cleanup:()=>{
   clearHold();removeEventListener('blur',clearHold);k.dirty=[]
  }});
  addEventListener('blur',clearHold);
  const el=modal.el,area=pick('.kCapture',el),feedback=pick('.kFeedback',el),save=pick('[data-a=keySave]',el);
+ const chips=pick('.kChips',el);
+ function refresh(key='',message='按下新键，或点击鼠标、滚动滚轮'){
+  const same=current.length===draft.length&&draft.every(x=>current.includes(x));
+  const conflicts=bindingIds.filter(j=>j!==i&&expandKeys(k.data[j]).some(v=>draft.includes(v)));
+  k.dirty=same?[]:[i];save.disabled=same||!draft.length;
+  pick('.kClear',el).disabled=!draft.length;
+  pick('.kWheel',el).setAttribute('aria-pressed',String(wheelPair.every(x=>draft.includes(x))));
+  chips.innerHTML=draft.map((value,n)=>B('<span>'+esc(value)+'</span><b aria-hidden="true">×</b>',
+    'keyRemove/'+n,'kChip'+(bindingValues(key).includes(value)?' recent':''),'','aria-label="移除 '+esc(value)+'"')).join('')||
+    '<span class="kEmpty">未绑定</span>';
+  area.classList.toggle('hasKey',!!key);
+  pick('.kPreview',area).innerHTML=key?'<b>'+esc(key)+'</b>':I('keyboard',30);
+  pick('strong',area).textContent=message;
+  feedback.classList.toggle('warn',!draft.length||!!conflicts.length);
+  feedback.textContent=!draft.length?'请至少保留一个按键。':conflicts.length?
+    '与「'+conflicts.map(j=>DATA.kb[j][1]).join('、')+'」共用按键，可能同时触发。':hint;
+  if(key){
+   pick('.recent',chips)?.scrollIntoView({block:'nearest'});
+   pop(pick('.kPreview',area))
+  }
+ }
  function choose(key){
   if(topDialog()!==modal)return;
   clearHold();
-  choice=key;
-  pick('.kWheel',el).setAttribute('aria-pressed',String(key==='滚轮双向'));
-  area.classList.toggle('hasKey',!!key);
-  if(!key){
-   save.disabled=true;k.dirty=[];
-   pick('.kPreview',area).innerHTML=I('keyboard',30);
-   pick('strong',area).textContent='不支持这个键，请换一个。';
-   feedback.textContent=hint;feedback.classList.remove('warn');return
-  }
-  const next=bindingValues(key);
-  const same=current.length===next.length&&next.every(x=>current.includes(x));
-  const conflicts=bindingIds.filter(j=>j!==i&&k.data[j].some(x=>bindingValues(x).some(v=>next.includes(v))));
-  k.dirty=same?[]:[i];save.disabled=same;
-  pick('.kPreview',area).innerHTML='<b>'+esc(key)+'</b>';
-  pick('strong',area).textContent='按错了？直接按另一个键即可。';
-  feedback.classList.toggle('warn',!same&&!!conflicts.length);
-  feedback.textContent=same?'已是当前按键。':conflicts.length?'与「'+conflicts.map(j=>DATA.kb[j][1]).join('、')+'」共用按键，可能同时触发。':hint;
-  pop(pick('.kPreview',area))
+  if(!key){refresh('','不支持这个键，请换一个。');return}
+  const added=bindingValues(key).filter(x=>!draft.includes(x));
+  draft.push(...added);
+  refresh(key,added.length?'继续按键即可添加，点 × 单独移除。':'已是当前按键。')
  }
+ modal.removeKey=n=>{
+  if(!Number.isInteger(n)||n<0||n>=draft.length)return;
+  clearHold();draft.splice(n,1);refresh()
+ };
+ modal.clearKeys=()=>{clearHold();draft.length=0;refresh()};
+ refresh();
  // A tap cancels, but Escape is also a game key (Back and Settings).
  // Disarm the timer on release, another input, blur, or any dialog exit.
  modal.gameKey=e=>{
@@ -100,18 +117,19 @@ function editBinding(i){
  modal.keyup=e=>{if(e.key==='Escape'&&hold)closeDialog()};
  modal.chooseWheel=()=>choose('滚轮双向');
  modal.saveKey=()=>{
-  if(!choice||save.disabled||appBusy||topDialog()!==modal)return;
-  closeDialog(true,true);saveKeys(i,choice)
+  if(!draft.length||save.disabled||appBusy||topDialog()!==modal)return;
+  closeDialog(true,true);saveKeys(i,draft)
  };
  // Capture immediately, even when the pointer is still over the action that
  // opened the dialog. A left click on a dialog control must keep its normal role.
  el.addEventListener('pointerdown',e=>{
-  if(topDialog()!==modal||e.button===0&&e.target.closest('button'))return;
+  if(topDialog()!==modal||e.button===0&&(e.target.closest('button')||e.target===chips))return;
   e.stopPropagation();e.preventDefault();
   choose(['鼠标左键','滚轮按下','鼠标右键','鼠标侧键 1','鼠标侧键 2'][e.button])
  },true);
  el.oncontextmenu=el.onauxclick=e=>e.preventDefault();
  el.addEventListener('wheel',e=>{
+  if(chips.contains(e.target)&&chips.scrollHeight>chips.clientHeight)return;
   e.preventDefault();
   if(e.deltaY)choose(e.deltaY<0?'滚轮向上':'滚轮向下')
  },{passive:false})
@@ -119,6 +137,8 @@ function editBinding(i){
 Object.assign(actions,{
  kSel:i=>editBinding(+i),
  keyWheel:()=>topDialog()?.chooseWheel?.(),
+ keyRemove:n=>topDialog()?.removeKey?.(+n),
+ keyClear:()=>topDialog()?.clearKeys?.(),
  keySave:()=>topDialog()?.saveKey?.(),
  keyBackup:()=>{if(S.keys.backup&&!topDialog()&&!appBusy)
    confirmBox('恢复按键备份？','<p>将恢复上一次保存前的按键设置。</p>','恢复',restoreKeys)}

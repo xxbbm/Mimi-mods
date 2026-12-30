@@ -33,11 +33,11 @@ environment.updates=(()=>{
    remember(result);updateLabel();
    if(!manual||!host||topDialog()!==host)return;
    if(offer?.version){review();return}
-   if(result?.online)info('已是最新版本','<p>Mimi-mods　4.11.2.7</p>','完成',{w:342});
+   if(result?.online)info('已是最新版本','<p>Mimi-mods　4.11.2.8</p>','完成',{w:342});
    else confirmBox('暂时无法检查更新','<p>请检查网络后重试。可以继续使用当前版本。</p>','重试',()=>check(true),{w:370})
  }
  function versions(v){
-   return `<div class="updatePair"><div class="fromVersion"><span class="note">当前版本</span><b>4.11.2.7</b></div><div class="nextVersion"><span class="note">最新版本</span><b>${esc(v)}</b></div></div>`
+   return `<div class="updatePair"><div class="fromVersion"><span class="note">当前版本</span><b>4.11.2.8</b></div><div class="nextVersion"><span class="note">最新版本</span><b>${esc(v)}</b></div></div>`
  }
  function review(){
    if(!offer?.version||appBusy||tutorial||checking)return;

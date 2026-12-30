@@ -82,7 +82,7 @@ const languageUI=(()=>{
  function attrNode(n,a){
    const cur=n.getAttribute(a);if(cur==null)return;
    const known=labels.get(n)||{},state=known[a],src=state?.dst===cur?state.src:cur;
-   const dst=translate(src);
+   const dst=a==='title'&&n.matches('.kRow')?src.split(' / ').map(translate).join(' / '):translate(src);
    if(src!==dst){known[a]={src,dst};labels.set(n,known)}else delete known[a];
    if(dst!==cur)n.setAttribute(a,dst)
  }

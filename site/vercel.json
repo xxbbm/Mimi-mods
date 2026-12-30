@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/v4.11.2.8/Mimi-mods.exe", "destination": "/api/delivery?file=Mimi-mods.exe&tag=v4.11.2.8" },
+    { "source": "/Mimi-mods-4.11.2.8-Backrooms-Patch.zip", "destination": "/api/delivery?file=Mimi-mods-4.11.2.8-Backrooms-Patch.zip" },
     { "source": "/v4.11.2.7/Mimi-mods.exe", "destination": "/api/delivery?file=Mimi-mods.exe&tag=v4.11.2.7" },
     { "source": "/Mimi-mods-4.11.2.7-Backrooms-Patch.zip", "destination": "/api/delivery?file=Mimi-mods-4.11.2.7-Backrooms-Patch.zip" },
     { "source": "/dist/v4.11/:file", "destination": "/api/delivery?file=:file" }
@@ -14,7 +16,7 @@
       ]
     },
     {
-      "source": "/Mimi-mods-4.11.2.7-Report-Only.zip",
+      "source": "/Mimi-mods-4.11.2.:revision([78])-Report-Only.zip",
       "headers": [
         { "key": "Content-Type", "value": "application/zip" },
         { "key": "Content-Disposition", "value": "attachment" },

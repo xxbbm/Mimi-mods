@@ -168,6 +168,25 @@ internal static class BindKeys
         return key == "MouseWheelAxis" ? new[] { "MouseScrollUp", "MouseScrollDown" } : new[] { key };
     }
 
+    // Only pass through existing modifier chords. New inputs must be catalogue
+    // keys. Canonicalise the legacy wheel even when another key is also kept.
+    internal static string[] Selection(BindAction action, IEnumerable<string> ids)
+    {
+        var keys = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            if (id != null && id.Contains("+") && action.Original.Contains(id))
+            {
+                if (seen.Add(id)) keys.Add(id);
+                continue;
+            }
+            foreach (var key in SingleChoice(id))
+                if (seen.Add(key)) keys.Add(key);
+        }
+        return keys.ToArray();
+    }
+
     internal static bool Overlap(string a, string b)
     {
         if (a == b)
@@ -756,11 +775,13 @@ internal sealed class InputStore
 
     // Stage only the selected game action. Keep the current model unchanged
     // if the file is stale, read-only, or the game is still running.
-    internal void ReplaceBinding(string token, string key)
+    internal void ReplaceBinding(string token, params string[] keys)
     {
         var action = Model.Actions.FirstOrDefault(a => a.Token == token && a.Group != "其他");
         Package.Check(action != null && Model.Changes == 0, "请重新读取按键文件。");
-        action.Set(BindKeys.SingleChoice(key));
+        Package.Check(keys != null && keys.Length > 0, "请至少保留一个按键。");
+        var selected = BindKeys.Selection(action, keys);
+        action.Set(selected);
         try { Apply(); }
         catch
         {

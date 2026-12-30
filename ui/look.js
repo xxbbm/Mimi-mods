@@ -30,7 +30,7 @@ function renderLook(initial=true){
  ${row('音量联动',environment.audioInfo,toggle(l.audio,'lookToggle/audio','音量联动'))}
  ${row('界面动画','切页、卡片、水波与日夜切换。',B('预览动效','sampleMotion','linkBtn','play',dis(!l.motion))+toggle(l.motion,'lookToggle/motion','界面动画'))}
  </div>
- <div class="between lookbottom"><span class="note">Mimi-mods　4.11.2.7</span>${B('仅供非商业使用　/　许可与署名','credits','bare')}</div>
+ <div class="between lookbottom"><span class="note">Mimi-mods　4.11.2.8</span>${B('仅供非商业使用　/　许可与署名','credits','bare')}</div>
  </div>`;
  const file=pick('#fileIn'),drop=pick('.paperEdit');
  file.onchange=()=>loadWall(file.files?.[0]);
@@ -56,7 +56,7 @@ function fullWall(){
 }
 function credits(){
  const items=['DawnUI','ViGEm.NET','Mimi-mods','早期 MIT 版本','Uiverse Galaxy','WebView2 SDK','WebView2 组件声明','ViGEmBus · Nefarius'];
- const body=`<div class="card"><div class="row"><div class="logoTiny"><i class="brand-pic"></i></div><div class="grow"><h3>Mimi-mods　4.11.2.7</h3><div class="note">米米世界大玉　·　xxbbm</div></div><span class="badgeOn">仅供非商业使用</span></div>
+ const body=`<div class="card"><div class="row"><div class="logoTiny"><i class="brand-pic"></i></div><div class="grow"><h3>Mimi-mods　4.11.2.8</h3><div class="note">米米世界大玉　·　xxbbm</div></div><span class="badgeOn">仅供非商业使用</span></div>
  <div class="divider"></div><p>界面与交互设计　米米世界大玉<br>项目沿用清晨方白晓的 DawnUI 与 Uiverse Galaxy 的部分组件。游戏和工坊内容归各自权利人所有。</p></div>
  <div class="stack mt">${items.map((t,i)=>B(`<span>${t}</span><span>${i===7?'BSD-3-Clause':i>4?(i===5?'Microsoft':'Notices'):[0,2].includes(i)?'PolyForm Noncommercial 1.0.0':'MIT'}</span>`,'license/'+i,'licRow')).join('')}</div>`;
  dialog('许可与署名',body,B('关闭','dismiss','primary'),{w:526})

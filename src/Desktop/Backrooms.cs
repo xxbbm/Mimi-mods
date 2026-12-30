@@ -125,10 +125,20 @@ internal partial class Studio
             if (r.action == "keyRestore") keysFile.Undo();
             else
             {
-                Package.Check(r.names != null && r.names.Length == 1, "请选择一个按键。");
-                var key = BindKeys.All.FirstOrDefault(k => KeyText(k) == r.names[0]);
-                Package.Check(key != null, "无效按键。");
-                keysFile.ReplaceBinding(r.value, key.Id);
+                var action = keysFile.Model.Actions.FirstOrDefault(a => a.Token == r.value && a.Group != "其他");
+                Package.Check(action != null, "请重新读取按键文件。");
+                Package.Check(r.names != null && r.names.Length > 0, "请至少保留一个按键。");
+                Package.Check(r.names.Length <= BindKeys.All.Count + action.Keys.Count, "无效按键。");
+                // Preserve a modifier chord from an existing Input.ini without
+                // treating arbitrary display strings as writable key IDs.
+                var options = BindKeys.All.ToDictionary(KeyText, k => k.Id, StringComparer.Ordinal);
+                foreach (var prior in action.Keys)
+                    if (prior.Contains("+")) options[FormatKey(prior)] = prior;
+                var ids = r.names.Select(name => {
+                    Package.Check(name != null && options.ContainsKey(name), "无效按键。");
+                    return options[name];
+                }).ToArray();
+                keysFile.ReplaceBinding(r.value, ids);
             }
             return KeysState();
         }

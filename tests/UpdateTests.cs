@@ -45,7 +45,7 @@ internal static class UpdateTests
             Require(latest.Ready&&!latest.Newer && latest.Number==ReleaseUpdate.Current,"same version");
             var nextRevision=ReleaseUpdate.Current.ToString(3)+"."+(ReleaseUpdate.Current.Revision+1);
             Require(ReleaseUpdate.Parse(Metadata("v"+nextRevision,digest,1)).Newer,"four part revision");
-            var old=new Version(4,11,2,6);
+            var old=new Version(4,11,2,7);
             var offer=ReleaseUpdate.Check(u=>payload,old);
             Require(offer!=null && offer.Ready && offer.Number>old && offer.Number==ReleaseUpdate.Current,
                 "previous public installation receives a valid update");

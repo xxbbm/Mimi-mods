@@ -3,9 +3,9 @@ function previewKeys(data){
  const k=S.keys;
  k.backup=copy(k.saved);k.data=data;k.saved=copy(data);renderKeys()
 }
-function saveKeys(i,key){
+function saveKeys(i,keys){
  const next=copy(S.keys.data);
- next[i]=bindingValues(key);previewKeys(next);
+ next[i]=keys.slice();previewKeys(next);
  toast('键位已保存到本次预览，已保留上一份备份。')
 }
 function restoreKeys(){

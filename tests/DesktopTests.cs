@@ -279,7 +279,9 @@ internal partial class Studio
                  sendKey(code,key);if(pick('.kPreview',topDialog().el).textContent!==label)throw Error(code)
                 }
                 sendKey('F24')");
-            await Check("pick('[data-a=keySave]',topDialog().el).disabled && !S.keys.dirty.length","unsupported input cannot commit an older choice");
+            await Check("many('.kChip',topDialog().el).length===13 && S.keys.dirty.length===1 && !keyWrites.length && "+
+                "pick('.kCapture',topDialog().el).innerText.includes('不支持') && pick('.kFeedback.warn',topDialog().el).innerText.includes('交互')",
+                "unsupported input leaves pending keys and their conflicts intact");
             await ExecuteScript("sendWheel(120);hitKeyAction('dismiss')");
             await Check("!topDialog()&&!S.keys.dirty.length&&S.keys.data[0].join()==='左 Ctrl'","cancel pending capture");
             await ExecuteScript("hitKeyAction('kSel/0');sendKey('Escape');sendKey('Escape','Escape','keyup')");
@@ -289,31 +291,56 @@ internal partial class Studio
             await ExecuteScript("sendKey('Escape','Escape','keydown',true);sendKey('Escape','Escape','keyup')");
             await Check("pick('.kPreview',topDialog().el).textContent==='Esc'&&!keyWrites.length","release preserves bound Escape");
             if(File.Exists(file)||File.Exists(keysFile.Backup))throw new Exception("Capture wrote before confirmation");
-            await ExecuteScript("hitKeyAction('keyWheel')");
-            await Check("pick('.kPreview',topDialog().el).textContent==='滚轮双向'&&S.keys.data[0].join()==='左 Ctrl'","two directions pending");
+            await ExecuteScript("hitKeyAction('keyClear')");
+            await Check("pick('[data-a=keySave]',topDialog().el).disabled && !many('.kChip',topDialog().el).length","empty selection cannot save");
+            await ExecuteScript("hitKeyAction('keyWheel');sendButton(2)");
             await Snapshot("keys-wheel");
+            await ExecuteScript("sendButton(2);hitKeyAction('keyWheel')");
+            await Check("many('.kChip',topDialog().el).length===3 && pick('.kPreview',topDialog().el).textContent==='滚轮双向' && "+
+                "pick('.kFeedback.warn',topDialog().el).innerText.includes('次要操作') && S.keys.data[0].join()==='左 Ctrl'",
+                "both directions plus right click, repeated inputs deduplicated");
             await ExecuteScript("hitKeyAction('keySave')");
             await Check("!appBusy&&!topDialog()&&S.keys.backup&&!S.keys.dirty.length&&keyWrites.length===1&&"+
-                "keyWrites[0].value==='Crouch' && S.keys.data[0].join()==='滚轮向上,滚轮向下' && pick('.kRow .kValue').innerText==='滚轮双向'","one confirmation");
+                "keyWrites[0].value==='Crouch' && keyWrites[0].names.join()==='滚轮向上,滚轮向下,鼠标右键' && "+
+                "S.keys.data[0].join()===keyWrites[0].names.join() && pick('.kRow .kValue').innerText==='滚轮双向 / 鼠标右键'","one confirmation saves all three keys");
             var wheel=File.ReadAllBytes(file);
             var model=new InputModel(wheel);
-            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"MouseScrollUp","MouseScrollDown"}) ||
+            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"MouseScrollUp","MouseScrollDown","RightMouseButton"}) ||
                !model.Get("Secondary").Keys.SequenceEqual(new[]{"RightMouseButton"}) ||
                !File.ReadAllText(file).Contains("Key=Gamepad_RightThumbstick") || File.ReadAllBytes(keysFile.Backup).Length!=0)
-                throw new Exception("Wheel must replace only Crouch, without right click");
+                throw new Exception("Wheel and right click must coexist without changing Secondary or gamepad");
             await Snapshot("keys-saved");
+            await ExecuteScript("toast('')");
+            await Snapshot("keys-multiple");
+            await ExecuteScript("languageUI.use('en');hitKeyAction('kSel/0')");
+            await Check("pick('.kRow',sub).title==='Wheel up & down / Right click' && "+
+                "topDialog().el.innerText.includes('Selected keys') && pick('.kFeedback.warn',topDialog().el).innerText.includes('May also trigger')",
+                "localized keys, tooltip and conflict");
+            await ExecuteScript("languageUI.use('zh-TW')");
+            await Check("topDialog().el.innerText.includes('滑鼠右鍵') && S.keys.data[0].join()===keyWrites[0].names.join()",
+                "changing language does not change stored keys");
+            await ExecuteScript("hitKeyAction('dismiss');languageUI.use('zh-CN')");
+            await ExecuteScript("hitKeyAction('kSel/0');hitKeyAction('keyRemove/0')");
+            await Check("many('.kChip',topDialog().el).map(b=>b.querySelector('span').innerText).join()==='滚轮向下,鼠标右键'","remove just one direction");
+            await ExecuteScript("sendWheel(-80)");
+            await Check("pick('[data-a=keySave]',topDialog().el).disabled && !S.keys.dirty.length","reordering is a no-op");
+            await ExecuteScript("hitKeyAction('dismiss')");
             await ExecuteScript("hitKeyAction('kSel/1');sendWheel(-120)");
             await Check("pick('.kFeedback.warn',topDialog().el).innerText.includes('下蹲')","single scroll conflicts with pair");
-            await ExecuteScript("sendKey('F9');hitKeyAction('keySave')");
-            await Check("!appBusy && !topDialog() && keyWrites.length===2 && S.keys.data[1].join()==='F9'","replace previous choice with F9");
+            await ExecuteScript("sendKey('F9')");
+            await Check("pick('.kFeedback.warn',topDialog().el).innerText.includes('下蹲')","adding a free key preserves a prior conflict");
+            await ExecuteScript("hitKeyAction('keyClear');sendKey('F9')");
+            await Check("!pick('.kFeedback.warn',topDialog().el)","cleared conflicts disappear");
+            await ExecuteScript("hitKeyAction('keySave')");
+            await Check("!appBusy && !topDialog() && keyWrites.length===2 && S.keys.data[1].join()==='F9'","explicit replacement with F9");
             if(!File.ReadAllBytes(keysFile.Backup).SequenceEqual(wheel))throw new Exception("Wrong backup");
             await ExecuteScript("hitKeyAction('keyBackup');run('accept')");
             await Check("!appBusy && !topDialog() && S.keys.data[1].join()==='F'","restore last action");
             if(!File.ReadAllBytes(file).SequenceEqual(wheel))throw new Exception("Inexact key rollback");
             await ExecuteScript("hitKeyAction('kSel/7');sendButton(4);hitKeyAction('keySave')");
-            await Check("!appBusy&&!topDialog()&&S.keys.data[7].join()==='鼠标侧键 2'&&keyWrites.length===3","side mouse button to movement");
+            await Check("!appBusy&&!topDialog()&&S.keys.data[7].join()==='S,鼠标侧键 2'&&keyWrites.length===3","add side mouse button to movement");
             model=new InputModel(File.ReadAllBytes(file));
-            if(!model.Get("MoveForward-").Keys.SequenceEqual(new[]{"ThumbMouseButton2"}) ||
+            if(!model.Get("MoveForward-").Keys.SequenceEqual(new[]{"S","ThumbMouseButton2"}) ||
                !model.Get("MoveForward+").Keys.SequenceEqual(new[]{"W"}))throw new Exception("Movement sign changed");
             // An older installation can have both the wheel axis and right click,
             // plus custom commands unknown to this launcher's fixed catalogue.
@@ -325,12 +352,12 @@ internal partial class Studio
             await Check("!appBusy && topDialog()?.el.innerText.includes('游戏配置已在其他地方更改') && "+
                 "S.keys.data[0].includes('滚轮双向') && S.keys.data[0].includes('鼠标右键')","external edit protection and reload");
             if(File.ReadAllText(file)!=external || keysFile.PathName!=file)throw new Exception("External changes overwritten");
-            await ExecuteScript("run('dismiss');hitKeyAction('kSel/0');hitKeyAction('keyWheel');hitKeyAction('keySave')");
+            await ExecuteScript("run('dismiss');hitKeyAction('kSel/0');hitKeyAction('keyRemove/2');hitKeyAction('keySave')");
             await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='滚轮向上,滚轮向下'","upgrade old wheel without right click");
             if(!File.ReadAllText(file).Contains(foreign) || File.ReadAllText(keysFile.Backup)!=external)
                 throw new Exception("Unknown binding lost");
             await ExecuteScript("invoke=keyInvoke;toast('')");
-            Console.WriteLine("PASS 27 game actions, capture, conflicts, cancel, single-save, wheel directions, mouse, signed axes and backup");
+            Console.WriteLine("PASS 27 game actions, multi-key capture, conflicts, cancel, deduplication, removal, wheel plus mouse, signed axes and backup");
         }
 
         async Task UpdateScenarios()

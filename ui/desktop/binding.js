@@ -20,5 +20,5 @@ async function writeKeys(action,params={}){
   try{setKeys(await invoke('keyReload'))}catch(err){gameErrors.keys=err.message}
  }
 }
-function saveKeys(i,key){return writeKeys('keySave',{value:DATA.kb[i][0],names:[key]})}
+function saveKeys(i,keys){return writeKeys('keySave',{value:DATA.kb[i][0],names:keys.slice()})}
 function restoreKeys(){return writeKeys('keyRestore')}
