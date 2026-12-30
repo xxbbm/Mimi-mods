@@ -55,7 +55,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try {
     $setup=Get-Item -LiteralPath bin\Mimi-mods-Setup.exe
     $app=Get-Item -LiteralPath bin\Mimi-mods.exe
-    $version='4.11.2.8'
+    $version='4.11.2.9'
     if ($setup.VersionInfo.FileVersion -ne $version -or $app.VersionInfo.FileVersion -ne $version) {
         throw 'Unexpected product version.'
     }
@@ -132,9 +132,11 @@ try {
                 Copy-Item -LiteralPath (Join-Path $PreviousWeb $name) -Destination $web -Force
             }
         }
-        # The 4.11.2.7 launcher and patch are redirects, not static files.
-        foreach($name in 'Mimi-mods-4.11.2.7-Report-Only.zip','offline-4.11.2.7.json'){
-            Copy-Item -LiteralPath (Join-Path $PreviousWeb $name) -Destination $web -Force
+        # The large launchers and patches are redirects. Retain per-version reports and indexes.
+        foreach($v in '4.11.2.7','4.11.2.8'){
+            foreach($name in "Mimi-mods-$v-Report-Only.zip","offline-$v.json"){
+                Copy-Item -LiteralPath (Join-Path $PreviousWeb $name) -Destination $web -Force
+            }
         }
     }
     # The original installer pins this unversioned URL to the 4.11 launcher.

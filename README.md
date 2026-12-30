@@ -2,15 +2,17 @@
 
 > **请勿商用。** 含新版界面的 Mimi-mods 仅供非商业使用。可按[非商业许可](LICENSE)学习、修改和分享。分发时请保留署名和许可声明。此前按 MIT 发布的代码及第三方组件的许可见[下方说明](#源码来源与许可)。
 
-[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.8)　·　[备用官网](https://mimi-mods.vercel.app/)
+[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.9)　·　[备用官网](https://mimi-mods.vercel.app/)
 
 在一个 Windows 窗口里管理《逃离后室》和《求生之路 2》的模组、按键、手柄和按键宏。可以在[官网](https://mimi.pwpxx.top/)直接点选卡片、打开工具、切换配色。网页体验不会修改本机游戏文件。
 
-## 4.11.2.8 多键绑定
+## 4.11.2.9 修复滚轮双向下蹲
 
 退出游戏，在「按键」中选一个动作，连续按下想用的键，最后点「确认保存」。全部 27 个键鼠动作都能绑定多个按键，每个键可独立触发。添加新键会保留原键，点键名旁的 × 可单独移除。要全部重选，点「清空」后再添加。
 
-**同时用滚轮和右键下蹲**　选择「下蹲」，点「滚轮双向」，再按鼠标右键。若只想保留这三种输入，点 × 移除「左 Ctrl」。右键默认也用于「次要操作」，保存前会提示共用按键，确认保存后两个动作都保留。需要撤销时点「恢复备份」。
+**从 4.11.2.8 更新**　如果原来绑定了滚轮上下，退出游戏后打开「按键」→「下蹲」，再点一次「滚轮双向」并确认保存。启动器会把两个方向合成一条 `MouseWheelAxis`。已显示为一个「滚轮双向」按键时，无需重设。
+
+**同时用滚轮和右键下蹲**　选择「下蹲」，点「滚轮双向」，再按鼠标右键。想保留左 Ctrl 或添加其他键，可以一起保存。点 × 只移除对应的键。右键默认也用于「次要操作」，保存前会提示共用按键，确认保存后两个动作都保留。需要撤销时点「恢复备份」。
 
 ## 游戏内菜单和导航
 
@@ -38,7 +40,7 @@
 
 ## 4.11.2.5 修复 Steam 目录链接导致的卸载失败
 
-如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.8-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
+如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.9-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
 
 Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实际有安装记录的游戏路径。没有安装记录的游戏会跳过。游戏内部的文件、备份与模组目录仍会检查链接，无法核实的旧版已还原备份会保留。不要手动删除游戏文件夹或改动 Steam 链接。
 
@@ -66,10 +68,10 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 | 使用情况 | 下载 |
 | --- | --- |
-| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-mods-Setup.exe) |
-| 只玩后室，想一次下完后离线装 | [后室完整包，约 625 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-mods-4.11.2.8-Backrooms-Offline.zip) |
-| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 294 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-mods-4.11.2.8-Backrooms-Patch.zip) |
-| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 109 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-mods-4.11.2.8-Report-Only.zip) |
+| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-Setup.exe) |
+| 只玩后室，想一次下完后离线装 | [后室完整包，约 625 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Backrooms-Offline.zip) |
+| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 294 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Backrooms-Patch.zip) |
+| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 109 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Report-Only.zip) |
 
 完整包和补丁已附带排查工具。解压后请先阅读「使用说明」。如果需要反馈，请在检查本机生成的摘要后，只分享文本和出错步骤。请勿发送账号、存档或转储文件。工具不会自动上传资料。多人游戏仍需要网络和游戏本体。
 
@@ -81,9 +83,9 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 **后面再装求生也可以。** 在启动器里点「求生 2」→「下载模组包」，确认后即可补装。也可以重新打开安装器，选择原目录再勾选。
 
-安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/SHA256SUMS.txt)。
+安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/SHA256SUMS.txt)。
 
-**离线安装**　请取用 [4.11.2.8 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
+**离线安装**　请取用 [4.11.2.9 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
 
 [新版界面](ui)用 WPF 承载 WebView2，界面与图片都内置在程序里。缺少 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)时会启用兼容界面。使用 `Mimi-mods.exe --classic` 也可以主动打开兼容界面。
 
@@ -109,7 +111,7 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 ## 已有本地文件时怎么用
 
-**编译前需要对应的界面素材。** 首次构建会自动获取并校验 [开发者素材包](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-menu-art-4.11.2.8.zip)。离线构建可传入 `-MenuPackage`，详见[游戏菜单构建](resources/menus/public/README.md)。 已有 4.11 配套文件时，将编译出的 `Mimi-mods.exe` 放在它们旁边即可。请保留配套文件的原名。
+**编译前需要对应的界面素材。** 首次构建会自动获取并校验 [开发者素材包](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-menu-art-4.11.2.9.zip)。离线构建可传入 `-MenuPackage`，详见[游戏菜单构建](resources/menus/public/README.md)。 已有 4.11 配套文件时，将编译出的 `Mimi-mods.exe` 放在它们旁边即可。请保留配套文件的原名。
 
 | 本地文件 | 可用功能 |
 | --- | --- |

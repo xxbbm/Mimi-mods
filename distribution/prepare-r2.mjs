@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 
 const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
-const version='4.11.2.8'
+const version='4.11.2.9'
 // Only exact, already-built files are eligible. Each version gets its own private keys.
 const pinned=JSON.parse(await readFile(new URL('./release-'+version+'.json',import.meta.url),'utf8'))
 const targets=['Mimi-mods.exe','Mimi-mods-'+version+'-Backrooms-Patch.zip','Mimi-mods-'+version+'-Backrooms-Offline.zip']
@@ -89,15 +89,17 @@ if (!process.argv.includes('--objects-only')) {
       size,sha,chunks:[[prior+'.001',boundary],[prior+'.002',size-boundary]]
     }
   }
-  // Reuse all seven existing 4.11.2.7 objects with their original 208 MiB boundaries.
-  // They must not be listed as uploads or silently aliased to the new launcher.
-  const prior=JSON.parse(await readFile(new URL('./release-4.11.2.7.json',import.meta.url),'utf8'))
+  // Keep published launcher, patch and offline chunks pinned to their original bytes.
+  // Add their URLs to the worker only. Never put prior objects in the upload list.
   const oldPart=208*1024*1024
-  for(const [name,{size,sha}] of Object.entries(prior)){
-    const prefix=name==='Mimi-mods.exe'?'Mimi-mods-4.11.2.7.exe':name
-    const chunks=Array.from({length:Math.ceil(size/oldPart)},(_,i)=>
-      [prefix+'.'+String(i+1).padStart(3,'0'),Math.min(oldPart,size-i*oldPart)])
-    served['/releases/download/v4.11.2.7/'+name]={size,sha,chunks}
+  for (const v of ['4.11.2.7','4.11.2.8']) {
+    const prior=JSON.parse(await readFile(new URL('./release-'+v+'.json',import.meta.url),'utf8'))
+    for(const [name,{size,sha}] of Object.entries(prior)){
+      const prefix=name==='Mimi-mods.exe'?'Mimi-mods-'+v+'.exe':name
+      const chunks=Array.from({length:Math.ceil(size/oldPart)},(_,i)=>
+        [prefix+'.'+String(i+1).padStart(3,'0'),Math.min(oldPart,size-i*oldPart)])
+      served['/releases/download/v'+v+'/'+name]={size,sha,chunks}
+    }
   }
   await writeFile(join(pages,'_worker.js'),handler.replace(marker,JSON.stringify(served)))
   await writeFile(join(pages,'404.html'),'<!doctype html><title>Not found</title>')

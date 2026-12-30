@@ -1,10 +1,10 @@
 // Download hand-off only. The installer checks each volume against its embedded manifest.
 // Enable "backrooms" for the launcher, patch, four volumes and ZIP, or "1" for all objects.
 const volume = /^(?:backrooms-0[1-4]|l4d2-(?:0[1-9]|1[0-9]|2[0-8]))\.bin$/
-const current = '4.11.2.8'
+const current = '4.11.2.9'
 // Large releases use immutable per-version redirects. Older installers pin the
 // launcher hash, so never redirect a previous tag to the current executable.
-const large = ['4.11.2.7',current]
+const large = ['4.11.2.7','4.11.2.8',current]
 const tags = new Set(large.map(v=>'v'+v))
 const patches = new Map(large.map(v=>['Mimi-mods-'+v+'-Backrooms-Patch.zip','v'+v+'/']))
 const archives = new Map(['4.11.2.3','4.11.2.4','4.11.2.5','4.11.2.6',...large].map(v=>['Mimi-mods-'+v+'-Backrooms-Offline.zip','v'+v+'/']))

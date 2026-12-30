@@ -2777,7 +2777,7 @@ internal partial class Studio : Window
         chosen = Model.Get(token);
         capturing = true;
         capturedKeys.Clear();
-        capturedKeys.AddRange(BindKeys.Selection(chosen, chosen.Keys));
+        capturedKeys.AddRange(BindKeys.EditingKeys(chosen));
         captureTitle.Text = chosen.Title;
         RefreshCapture();
         captureScreen.Visibility = Visibility.Visible;
@@ -2806,10 +2806,12 @@ internal partial class Studio : Window
             capturePrompt.Text = "不支持这个键，请换一个。";
             return;
         }
-        var added = BindKeys.SingleChoice(id).Except(capturedKeys).ToArray();
-        capturedKeys.AddRange(added);
+        var next = BindKeys.Selection(chosen, capturedKeys.Concat(new[] { id }));
+        bool changed = !capturedKeys.SequenceEqual(next);
+        capturedKeys.Clear();
+        capturedKeys.AddRange(next);
         RefreshCapture(id);
-        if (added.Length == 0) capturePrompt.Text = "已是当前按键。";
+        if (!changed) capturePrompt.Text = "已是当前按键。";
         else keyChipsScroll.ScrollToBottom();
     }
 
@@ -2829,9 +2831,11 @@ internal partial class Studio : Window
         }
         var conflicts = Model.Shared(chosen, capturedKeys.ToArray());
         bool empty = capturedKeys.Count == 0;
-        bool same = new HashSet<string>(BindKeys.Selection(chosen, chosen.Keys)).SetEquals(capturedKeys);
+        bool same = new HashSet<string>(BindKeys.EditingKeys(chosen)).SetEquals(capturedKeys);
         confirmKey.IsEnabled = !empty && !same;
-        Fore(captureWheel, BindKeys.SingleChoice("MouseWheelAxis").All(capturedKeys.Contains) ? "Accent" : "Txt");
+        bool wheel = chosen.Token == "Crouch" ? capturedKeys.Contains("MouseWheelAxis")
+            : capturedKeys.Contains("MouseScrollUp") && capturedKeys.Contains("MouseScrollDown");
+        Fore(captureWheel, wheel ? "Accent" : "Txt");
         capturePreview.Text = last == null ? "按下新键" : BindKeys.Pretty(last);
         capturePrompt.Text = last == null ? "也可以点击鼠标、滚动滚轮" : "继续按键即可添加，点 × 单独移除。";
         captureWarning.Visibility = empty || conflicts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

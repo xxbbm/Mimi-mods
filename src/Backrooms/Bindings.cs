@@ -159,32 +159,41 @@ internal static class BindKeys
         return value;
     }
 
-    // MouseWheelAxis remains readable in old files. New bindings use the
-    // discrete events that Unreal dispatches for scrolling in each direction.
-    internal static string[] SingleChoice(string id)
+    // Keep a previously split Crouch pair distinct until the user edits it.
+    // Otherwise choosing the wheel button would look like a no-op and disable Save.
+    internal static string[] EditingKeys(BindAction action)
     {
-        Package.Check(!String.IsNullOrEmpty(id) && ById.ContainsKey(id), "无效按键。");
-        string key = ById[id].Id;
-        return key == "MouseWheelAxis" ? new[] { "MouseScrollUp", "MouseScrollDown" } : new[] { key };
+        return action.Token == "Crouch" ? action.Keys.ToArray() : Selection(action, action.Keys);
     }
 
-    // Only pass through existing modifier chords. New inputs must be catalogue
-    // keys. Canonicalise the legacy wheel even when another key is also kept.
+    // Crouch uses the native wheel axis. Other actions retain the existing
+    // independent directional bindings. Never merge modifier chords.
     internal static string[] Selection(BindAction action, IEnumerable<string> ids)
     {
         var keys = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        bool crouch = action.Token == "Crouch";
         foreach (var id in ids)
         {
             if (id != null && id.Contains("+") && action.Original.Contains(id))
             {
-                if (seen.Add(id)) keys.Add(id);
+                keys.Add(id);
                 continue;
             }
-            foreach (var key in SingleChoice(id))
-                if (seen.Add(key)) keys.Add(key);
+            Package.Check(!String.IsNullOrEmpty(id) && ById.ContainsKey(id), "无效按键。");
+            string key = ById[id].Id;
+            if (!crouch && key == "MouseWheelAxis")
+            {
+                keys.Add("MouseScrollUp");
+                keys.Add("MouseScrollDown");
+            }
+            else keys.Add(key);
         }
-        return keys.ToArray();
+        if (crouch && (keys.Contains("MouseWheelAxis") ||
+            (keys.Contains("MouseScrollUp") && keys.Contains("MouseScrollDown"))))
+            for (int i = 0; i < keys.Count; i++)
+                if (keys[i] == "MouseScrollUp" || keys[i] == "MouseScrollDown")
+                    keys[i] = "MouseWheelAxis";
+        return keys.Distinct(StringComparer.Ordinal).ToArray();
     }
 
     internal static bool Overlap(string a, string b)

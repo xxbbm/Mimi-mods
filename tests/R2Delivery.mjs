@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {serve} from '../distribution/download-worker.mjs'
 
-const zip='/releases/download/v4.11.2.8/Mimi-mods-4.11.2.8-Backrooms-Offline.zip'
+const zip='/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Backrooms-Offline.zip'
 const vol='/releases/download/v4.11/backrooms-01.bin'
 const assets={[zip]:{size:12,sha:'hash',chunks:[['a',5],['b',7]]},
   [vol]:{size:5,sha:'hash',chunks:[['a',5]]}}
@@ -112,7 +112,7 @@ test('offline verifier checks release bytes and detects range corruption, indepe
 
 test('three-part archive resumes on every seam and checks the full stream and the tagged EXE',async()=>{
   const parts=[Buffer.alloc(77000,17),Buffer.alloc(82000,35),Buffer.alloc(80500,75)]
-  for(const path of [zip,'/releases/download/v4.11.2.8/Mimi-mods.exe']){
+  for(const path of [zip,'/releases/download/v4.11.2.9/Mimi-mods.exe']){
     const data=Buffer.concat(parts)
     const file={size:data.length,chunks:parts.map((p,i)=>[i,p.length]),sha:createHash('sha256').update(data).digest('hex')}
     const table={[path]:file}

@@ -4,8 +4,8 @@
 1 24 "installer/setup.manifest"
 102 RCDATA ".cache/SetupEngine.exe"
 1 VERSIONINFO
- FILEVERSION 4,11,2,8
- PRODUCTVERSION 4,11,2,8
+ FILEVERSION 4,11,2,9
+ PRODUCTVERSION 4,11,2,9
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004L
@@ -17,11 +17,11 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "FileDescription", "Mimi-mods 在线安装器\0"
-      VALUE "FileVersion", "4.11.2.8\0"
+      VALUE "FileVersion", "4.11.2.9\0"
       VALUE "InternalName", "Mimi-mods-Setup\0"
       VALUE "OriginalFilename", "Mimi-mods-Setup.exe\0"
       VALUE "ProductName", "Mimi-mods\0"
-      VALUE "ProductVersion", "4.11.2.8\0"
+      VALUE "ProductVersion", "4.11.2.9\0"
     END
   END
   BLOCK "VarFileInfo"

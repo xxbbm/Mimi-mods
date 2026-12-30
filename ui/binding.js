@@ -20,8 +20,7 @@ const wheelPair=['滚轮向上','滚轮向下'];
 const bindingValues=key=>key==='滚轮双向'?wheelPair.slice():[key];
 const expandKeys=values=>[...new Set(values.flatMap(bindingValues))];
 function bindingLabels(values){
- values=expandKeys(values);
- if(!wheelPair.every(x=>values.includes(x)))return values;
+ if(!values.includes('滚轮双向')&&!wheelPair.every(x=>values.includes(x)))return [...new Set(values)];
  return [...new Set(values.map(x=>wheelPair.includes(x)?'滚轮双向':x))]
 }
 function bindingText(values){
@@ -54,7 +53,10 @@ function bindingKeyboard(e){
 }
 function editBinding(i){
  if(appBusy||topDialog()||!bindingIds.includes(i))return;
- const k=S.keys,current=expandKeys(k.data[i]),draft=current.slice();
+ // Keep the original Crouch keys until the user edits them, so the button
+ // can explicitly upgrade a split wheel pair even without adding another key.
+ const crouch=DATA.kb[i][0]==='Crouch';
+ const k=S.keys,current=crouch?k.data[i].slice():expandKeys(k.data[i]),draft=current.slice();
  const hint='短按 Esc 取消，长按 Esc 绑定';
  const body=`<div class="kBefore between"><span>已选按键</span>${B('清空','keyClear','kClear')}</div>
   <div class="kChips" role="group" aria-label="已选按键"></div>
@@ -74,12 +76,14 @@ function editBinding(i){
  const chips=pick('.kChips',el);
  function refresh(key='',message='按下新键，或点击鼠标、滚动滚轮'){
   const same=current.length===draft.length&&draft.every(x=>current.includes(x));
-  const conflicts=bindingIds.filter(j=>j!==i&&expandKeys(k.data[j]).some(v=>draft.includes(v)));
+  const compared=expandKeys(draft);
+  const conflicts=bindingIds.filter(j=>j!==i&&expandKeys(k.data[j]).some(v=>compared.includes(v)));
   k.dirty=same?[]:[i];save.disabled=same||!draft.length;
   pick('.kClear',el).disabled=!draft.length;
-  pick('.kWheel',el).setAttribute('aria-pressed',String(wheelPair.every(x=>draft.includes(x))));
+  pick('.kWheel',el).setAttribute('aria-pressed',String(crouch?draft.includes('滚轮双向'):wheelPair.every(x=>draft.includes(x))));
+  const recent=crouch&&wheelPair.includes(key)&&draft.includes('滚轮双向')?'滚轮双向':key;
   chips.innerHTML=draft.map((value,n)=>B('<span>'+esc(value)+'</span><b aria-hidden="true">×</b>',
-    'keyRemove/'+n,'kChip'+(bindingValues(key).includes(value)?' recent':''),'','aria-label="移除 '+esc(value)+'"')).join('')||
+    'keyRemove/'+n,'kChip'+(value===recent||(!crouch&&bindingValues(key).includes(value))?' recent':''),'','aria-label="移除 '+esc(value)+'"')).join('')||
     '<span class="kEmpty">未绑定</span>';
   area.classList.toggle('hasKey',!!key);
   pick('.kPreview',area).innerHTML=key?'<b>'+esc(key)+'</b>':I('keyboard',30);
@@ -96,9 +100,10 @@ function editBinding(i){
   if(topDialog()!==modal)return;
   clearHold();
   if(!key){refresh('','不支持这个键，请换一个。');return}
-  const added=bindingValues(key).filter(x=>!draft.includes(x));
-  draft.push(...added);
-  refresh(key,added.length?'继续按键即可添加，点 × 单独移除。':'已是当前按键。')
+  const next=crouch?bindingLabels([...draft,key]):expandKeys([...draft,key]);
+  const changed=next.length!==draft.length||next.some((v,n)=>v!==draft[n]);
+  draft.splice(0,draft.length,...next);
+  refresh(key,changed?'继续按键即可添加，点 × 单独移除。':'已是当前按键。')
  }
  modal.removeKey=n=>{
   if(!Number.isInteger(n)||n<0||n>=draft.length)return;

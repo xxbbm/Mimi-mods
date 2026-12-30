@@ -296,16 +296,19 @@ internal partial class Studio
             await ExecuteScript("hitKeyAction('keyWheel');sendButton(2)");
             await Snapshot("keys-wheel");
             await ExecuteScript("sendButton(2);hitKeyAction('keyWheel')");
-            await Check("many('.kChip',topDialog().el).length===3 && pick('.kPreview',topDialog().el).textContent==='滚轮双向' && "+
+            await Check("many('.kChip',topDialog().el).length===2 && pick('.kPreview',topDialog().el).textContent==='滚轮双向' && "+
+                "pick('.kWheel',topDialog().el).getAttribute('aria-pressed')==='true' && "+
                 "pick('.kFeedback.warn',topDialog().el).innerText.includes('次要操作') && S.keys.data[0].join()==='左 Ctrl'",
                 "both directions plus right click, repeated inputs deduplicated");
             await ExecuteScript("hitKeyAction('keySave')");
             await Check("!appBusy&&!topDialog()&&S.keys.backup&&!S.keys.dirty.length&&keyWrites.length===1&&"+
-                "keyWrites[0].value==='Crouch' && keyWrites[0].names.join()==='滚轮向上,滚轮向下,鼠标右键' && "+
-                "S.keys.data[0].join()===keyWrites[0].names.join() && pick('.kRow .kValue').innerText==='滚轮双向 / 鼠标右键'","one confirmation saves all three keys");
+                "keyWrites[0].value==='Crouch' && keyWrites[0].names.join()==='滚轮双向,鼠标右键' && "+
+                "S.keys.data[0].join()===keyWrites[0].names.join() && pick('.kRow .kValue').innerText==='滚轮双向 / 鼠标右键'","one confirmation saves axis and right click");
             var wheel=File.ReadAllBytes(file);
             var model=new InputModel(wheel);
-            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"MouseScrollUp","MouseScrollDown","RightMouseButton"}) ||
+            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"MouseWheelAxis","RightMouseButton"}) ||
+               File.ReadAllLines(file).Count(s=>s.Contains("Key=MouseWheelAxis)"))!=1 ||
+               File.ReadAllLines(file).Any(s=>s.Contains("\"Crouch\"") && s.Contains("MouseScroll")) ||
                !model.Get("Secondary").Keys.SequenceEqual(new[]{"RightMouseButton"}) ||
                !File.ReadAllText(file).Contains("Key=Gamepad_RightThumbstick") || File.ReadAllBytes(keysFile.Backup).Length!=0)
                 throw new Exception("Wheel and right click must coexist without changing Secondary or gamepad");
@@ -321,12 +324,16 @@ internal partial class Studio
                 "changing language does not change stored keys");
             await ExecuteScript("hitKeyAction('dismiss');languageUI.use('zh-CN')");
             await ExecuteScript("hitKeyAction('kSel/0');hitKeyAction('keyRemove/0')");
-            await Check("many('.kChip',topDialog().el).map(b=>b.querySelector('span').innerText).join()==='滚轮向下,鼠标右键'","remove just one direction");
+            await Check("many('.kChip',topDialog().el).map(b=>b.querySelector('span').innerText).join()==='鼠标右键'","remove axis as one binding");
             await ExecuteScript("sendWheel(-80)");
+            await Check("many('.kChip',topDialog().el).map(b=>b.querySelector('span').innerText).join()==='鼠标右键,滚轮向上'","one direction stays separate");
+            await ExecuteScript("sendWheel(80)");
             await Check("pick('[data-a=keySave]',topDialog().el).disabled && !S.keys.dirty.length","reordering is a no-op");
             await ExecuteScript("hitKeyAction('dismiss')");
             await ExecuteScript("hitKeyAction('kSel/1');sendWheel(-120)");
             await Check("pick('.kFeedback.warn',topDialog().el).innerText.includes('下蹲')","single scroll conflicts with pair");
+            await ExecuteScript("hitKeyAction('keyWheel')");
+            await Check("many('.kChip',topDialog().el).map(b=>b.querySelector('span').innerText).join()==='F,滚轮向上,滚轮向下'","independent directions for interact");
             await ExecuteScript("sendKey('F9')");
             await Check("pick('.kFeedback.warn',topDialog().el).innerText.includes('下蹲')","adding a free key preserves a prior conflict");
             await ExecuteScript("hitKeyAction('keyClear');sendKey('F9')");
@@ -342,20 +349,32 @@ internal partial class Studio
             model=new InputModel(File.ReadAllBytes(file));
             if(!model.Get("MoveForward-").Keys.SequenceEqual(new[]{"S","ThumbMouseButton2"}) ||
                !model.Get("MoveForward+").Keys.SequenceEqual(new[]{"W"}))throw new Exception("Movement sign changed");
-            // An older installation can have both the wheel axis and right click,
-            // plus custom commands unknown to this launcher's fixed catalogue.
+            // A prior build may have split the wheel. Converting just this
+            // pair must enable Save, preserving other keys and foreign rows.
             string foreign="ActionMappings=(ActionName=\"CustomAction\",Key=F11)\r\n";
-            string external=File.ReadAllText(file).Replace("Key=MouseScrollUp)","Key=MouseWheelAxis)")
-                .Replace("Key=MouseScrollDown)","Key=RightMouseButton)") + foreign;
+            string external=File.ReadAllText(file).Replace("Key=MouseWheelAxis)",
+                "Key=MouseScrollUp)\r\nActionMappings=(ActionName=\"Crouch\",Key=MouseScrollDown)") + foreign;
             File.WriteAllText(file,external);
             await ExecuteScript("hitKeyAction('kSel/0');sendKey('F10');hitKeyAction('keySave')");
             await Check("!appBusy && topDialog()?.el.innerText.includes('游戏配置已在其他地方更改') && "+
-                "S.keys.data[0].includes('滚轮双向') && S.keys.data[0].includes('鼠标右键')","external edit protection and reload");
+                "S.keys.data[0].join()==='滚轮向上,滚轮向下,鼠标右键'","external edit protection and reload");
             if(File.ReadAllText(file)!=external || keysFile.PathName!=file)throw new Exception("External changes overwritten");
-            await ExecuteScript("run('dismiss');hitKeyAction('kSel/0');hitKeyAction('keyRemove/2');hitKeyAction('keySave')");
-            await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='滚轮向上,滚轮向下'","upgrade old wheel without right click");
+            await ExecuteScript("run('dismiss');hitKeyAction('kSel/0')");
+            await Check("pick('[data-a=keySave]',topDialog().el).disabled && !S.keys.dirty.length","read old wheel without saving");
+            await ExecuteScript("hitKeyAction('keyWheel')");
+            await Check("!pick('[data-a=keySave]',topDialog().el).disabled && many('.kChip',topDialog().el).length===2","upgrade pair with only the wheel button");
+            await ExecuteScript("hitKeyAction('keySave')");
+            await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='鼠标右键,滚轮双向'","upgrade pair without losing right click");
             if(!File.ReadAllText(file).Contains(foreign) || File.ReadAllText(keysFile.Backup)!=external)
                 throw new Exception("Unknown binding lost");
+            await ExecuteScript("hitKeyAction('kSel/0');sendWheel(-120);sendButton(2);sendKey('F8');hitKeyAction('keySave')");
+            await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='鼠标右键,滚轮双向,F8'","keep native wheel alongside mouse and keyboard");
+            model=new InputModel(File.ReadAllBytes(file));
+            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"RightMouseButton","MouseWheelAxis","F8"}) ||
+               !model.Get("Secondary").Keys.SequenceEqual(new[]{"RightMouseButton"}) || !File.ReadAllText(file).Contains(foreign))
+                throw new Exception("Saved crouch keys changed after reopening");
+            await ExecuteScript("hitKeyAction('kSel/0');hitKeyAction('keyRemove/0');hitKeyAction('keySave')");
+            await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='滚轮双向,F8'","removing right click keeps native wheel and keyboard");
             await ExecuteScript("invoke=keyInvoke;toast('')");
             Console.WriteLine("PASS 27 game actions, multi-key capture, conflicts, cancel, deduplication, removal, wheel plus mouse, signed axes and backup");
         }

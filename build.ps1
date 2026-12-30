@@ -40,10 +40,10 @@ try {
     # data or previous launcher install is needed on a developer's machine.
     $menuHash = '0775F43D9F36563CD024C5B1934C2C7BBDBF7979E899DAD589BA253A29F26372'
     if (!$MenuPackage) {
-        $menuName = 'Mimi-menu-art-4.11.2.8.zip'
+        $menuName = 'Mimi-menu-art-4.11.2.9.zip'
         $MenuPackage = Join-Path $PSScriptRoot ".cache\$menuName"
         if (!(Test-Path -LiteralPath $MenuPackage)) {
-            $url = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/$menuName"
+            $url = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/$menuName"
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$MenuPackage.tmp" -TimeoutSec 900
             Verify-File "$MenuPackage.tmp" $menuHash

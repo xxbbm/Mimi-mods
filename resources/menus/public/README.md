@@ -4,10 +4,10 @@
 
 ## 从源码构建
 
-在 Windows x64、.NET Framework 4.8 环境中，从仓库根目录运行 `.\build.ps1`。脚本会下载并校验 [Mimi-menu-art-4.11.2.8.zip](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.8/Mimi-menu-art-4.11.2.8.zip)，缓存到 `.cache`。已有这个文件时可以直接指定路径。
+在 Windows x64、.NET Framework 4.8 环境中，从仓库根目录运行 `.\build.ps1`。脚本会下载并校验 [Mimi-menu-art-4.11.2.9.zip](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-menu-art-4.11.2.9.zip)，缓存到 `.cache`。已有这个文件时可以直接指定路径。
 
 ```powershell
-.\build.ps1 -MenuPackage .\Mimi-menu-art-4.11.2.8.zip -Test
+.\build.ps1 -MenuPackage .\Mimi-menu-art-4.11.2.9.zip -Test
 ```
 
 此 ZIP 共 284,073,413 字节，SHA-256 为 `0775F43D9F36563CD024C5B1934C2C7BBDBF7979E899DAD589BA253A29F26372`。它含 113 张场景与界面图片、5 份署名及许可文件、1 个播放组件。构建脚本将原 ZIP 嵌入启动器，玩家无需单独下载或手动解压。

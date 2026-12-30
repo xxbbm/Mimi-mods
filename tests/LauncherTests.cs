@@ -35,15 +35,36 @@ internal partial class Studio
                 captureWheel.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                 RecordKey("RightMouseButton");
                 RecordKey("MouseScrollDown");
+                RecordKey("F8");
+                RecordKey("MouseWheelAxis");
+                RecordKey("RightMouseButton");
                 if (keyChips.Children.Count != 3 || !captureWarning.Text.Contains("次要操作"))
                     throw new Exception("WPF duplicate key or missed conflict");
                 confirmKey.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-                if (capturing || !keyStore.CanUndo || Model.Get("Crouch").Summary != "滚轮双向  /  鼠标右键" ||
-                    !Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown", "RightMouseButton" }))
+                if (capturing || !keyStore.CanUndo || Model.Get("Crouch").Summary != "滚轮双向  /  鼠标右键  /  F8" ||
+                    !Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseWheelAxis", "RightMouseButton", "F8" }))
                     throw new Exception("WPF wheel and right click assignment");
+                StartCapture("Crouch");
+                RecordKey("MouseScrollUp");
+                if (confirmKey.IsEnabled || keyChips.Children.Count != 3)
+                    throw new Exception("WPF reopened wheel was split");
+                EndCapture();
                 WriteKeys(true);
                 if (!Model.Get("Crouch").Keys.SequenceEqual(new[] { "LeftControl" }))
                     throw new Exception("WPF key backup restore");
+                File.WriteAllText(keyStore.PathName, "[/Script/Engine.InputSettings]\r\n" +
+                    "ActionMappings=(ActionName=\"Crouch\",Key=RightMouseButton)\r\n" +
+                    "ActionMappings=(ActionName=\"Crouch\",Key=MouseScrollUp)\r\n" +
+                    "ActionMappings=(ActionName=\"Crouch\",Key=MouseScrollDown)\r\n");
+                keyStore.Reload();
+                StartCapture("Crouch");
+                if (confirmKey.IsEnabled) throw new Exception("WPF opening old pair caused an edit");
+                captureWheel.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                if (!confirmKey.IsEnabled || keyChips.Children.Count != 2)
+                    throw new Exception("WPF must allow upgrading a split pair");
+                confirmKey.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                if (!Model.Get("Crouch").Keys.SequenceEqual(new[] { "RightMouseButton", "MouseWheelAxis" }))
+                    throw new Exception("WPF upgrade lost the original right click");
             }
         }
         if (root.RowDefinitions.Count != 2 || root.ColumnDefinitions[0].MinWidth != 86)
@@ -122,7 +143,7 @@ internal static class LauncherTests
         store.Reload();
         var crouch = store.Model.Get("Crouch");
         Verify(crouch.Summary.Contains("滚轮双向") &&
-            store.Model.Shared(crouch, BindKeys.SingleChoice("MouseWheelAxis")).Contains("交互"), "legacy wheel and conflict");
+            store.Model.Shared(crouch, new[] { "MouseWheelAxis" }).Contains("交互"), "native wheel and single-direction conflict");
         foreach (string hidden in new[] { "ResetVR", "DPadUp", "CustomAction" })
         {
             refused = false;
@@ -132,8 +153,8 @@ internal static class LauncherTests
         }
         store.ReplaceBinding("Crouch", "MouseWheelAxis");
         Verify(File.ReadAllText(file).StartsWith(keep) &&
-            store.Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown" }),
-            "single-action write preserves unrelated keys and removes legacy right click");
+            store.Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseWheelAxis" }),
+            "remove right click without splitting the native crouch axis");
         store.ReplaceBinding("Crouch", "MouseWheelAxis");
         Verify(File.ReadAllBytes(store.Backup).SequenceEqual(original), "no-op keeps previous backup");
         store.Undo();
@@ -159,13 +180,15 @@ internal static class LauncherTests
         store.Undo();
         var tokens = store.Model.Actions.Where(a => a.Group != "其他").Select(a => a.Token).ToArray();
         Verify(tokens.Length == 27, "all keyboard/mouse actions");
-        var expected = new[] { "MouseScrollUp", "MouseScrollDown", "RightMouseButton" };
         foreach (var token in tokens)
         {
-            store.ReplaceBinding(token, "MouseWheelAxis", "RightMouseButton", "MouseScrollUp", "RightMouseButton");
+            var expected = token == "Crouch"
+                ? new[] { "MouseWheelAxis", "RightMouseButton", "F9" }
+                : new[] { "MouseScrollUp", "MouseScrollDown", "RightMouseButton", "F9" };
+            store.ReplaceBinding(token, "MouseWheelAxis", "RightMouseButton", "MouseScrollUp", "RightMouseButton", "F9");
             store = new InputStore(file);
             // A retained key stays on its original line in Input.ini, even
-            // when the player chose that key last. All three must occur once.
+            // when the player chose that key last. Each key must occur once.
             var saved = store.Model.Get(token).Keys;
             Verify(saved.Count == expected.Length && expected.All(saved.Contains),
                 "persist multi-key selection for " + token + " (" + String.Join(",", saved) + ")");
@@ -173,6 +196,33 @@ internal static class LauncherTests
             store.Undo();
             Verify(File.ReadAllBytes(file).SequenceEqual(original), "exact undo for " + token);
         }
+        string oldPair = keep +
+            "ActionMappings=(ActionName=\"Crouch\",Key=RightMouseButton)\n" +
+            "ActionMappings=(ActionName=\"Crouch\",Key=MouseScrollDown)\n" +
+            "ActionMappings=(ActionName=\"Crouch\",Key=MouseScrollUp)\n" +
+            "ActionMappings=(ActionName=\"Secondary\",Key=RightMouseButton)\n";
+        File.WriteAllText(file, oldPair, Encoding.UTF8);
+        original = File.ReadAllBytes(file);
+        store = new InputStore(file);
+        Verify(store.Model.Render().SequenceEqual(original), "reading a split wheel does not write");
+        store.ReplaceBinding("Crouch", "RightMouseButton", "MouseScrollDown", "MouseScrollUp", "F8", "LeftControl");
+        string[] rows = File.ReadAllLines(file);
+        Verify(rows.Count(s => s.Contains("Key=MouseWheelAxis)")) == 1 &&
+            !rows.Any(s => s.Contains("\"Crouch\"") && s.Contains("MouseScroll")) &&
+            File.ReadAllText(file).StartsWith(keep) && store.Model.Get("Secondary").Keys.Single() == "RightMouseButton" &&
+            store.Model.Get("Crouch").Keys.SequenceEqual(new[] { "RightMouseButton", "MouseWheelAxis", "F8", "LeftControl" }),
+            "merge only the crouch pair, preserving right click, Ctrl, F8, controller, custom actions and other uses");
+        store.ReplaceBinding("Crouch", "mousewheelaxis", "RightMouseButton", "F8", "LeftControl", "MouseScrollUp");
+        Verify(File.ReadAllBytes(store.Backup).SequenceEqual(original), "no-op axis edit keeps split-pair backup");
+        store.Undo();
+        Verify(File.ReadAllBytes(file).SequenceEqual(original), "exact undo of split pair");
+        store.ReplaceBinding("Crouch", "MouseScrollDown", "RightMouseButton");
+        Verify(store.Model.Get("Crouch").Keys.SequenceEqual(new[]{"RightMouseButton", "MouseScrollDown"}),
+            "one direction stays independent until both are selected");
+        store.ReplaceBinding("Crouch", "MouseWheelAxis", "MouseScrollDown", "RightMouseButton", "F6");
+        Verify(store.Model.Get("Crouch").Keys.SequenceEqual(new[]{"RightMouseButton", "MouseWheelAxis", "F6"}),
+            "explicit wheel replaces even a single existing direction");
+        Console.WriteLine("PASS native crouch axis, single scroll, legacy conversion, conflicts, deduplication and byte-exact undo");
         Console.WriteLine("PASS wheel + right click round-trip and undo for all 27 actions");
     }
 
