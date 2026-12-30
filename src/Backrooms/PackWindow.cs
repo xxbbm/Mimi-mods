@@ -43,17 +43,67 @@ internal partial class Studio
             return stream.Length == length - SplitAt ? SplitAt : 0L;
         }
 
-        internal static bool HasOptional
+        internal sealed class OptionalState
         {
-            get
-            {
-                string folder = AppDomain.CurrentDomain.BaseDirectory;
-                return File.Exists(Path.Combine(folder, FileName))
-                    || File.Exists(Path.Combine(folder, "Mimi-4.11-l4d2.pack"));
-            }
+            public bool pack { get; set; }
+            // null, "unreadable", or the fixed name of a bad pack.
+            public string packIssue { get; set; }
         }
 
+        static string OptionalPath()
+        {
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            string split = Path.Combine(folder, "Mimi-4.11-l4d2.pack");
+            return File.Exists(split) ? split : Path.Combine(folder, FileName);
+        }
+
+        internal static string Recovery(string name)
+        {
+            if (name == "unreadable")
+                return "资源包暂时无法读取。请检查文件权限，关闭占用该文件的程序，再重新检查。";
+            if (name == "Mimi-4.11-backrooms.pack" || name == FileName)
+                return "资源包损坏或版本不匹配。请将 " + name +
+                    " 移出启动器所在文件夹，重新打开安装器并选择原文件夹安装。";
+            return "资源包损坏或版本不匹配。请先将 " + name +
+                " 移出启动器所在文件夹，再回到本程序点击「下载模组包」。";
+        }
+
+        internal static InvalidDataException PackError()
+        {
+            return new InvalidDataException(Recovery(Path.GetFileName(OptionalPath())));
+        }
+
+        // Preview uses only length and the existing 24-byte trailer or 72-byte
+        // USB header. It never hashes the optional pack or opens a game.
+        internal static OptionalState InspectOptional()
+        {
+            var state = new OptionalState();
+            string path = OptionalPath();
+            if (!File.Exists(path)) return state;
+            try
+            {
+                var info = new FileInfo(path);
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                    state.packIssue = "unreadable";
+                else if (info.Length != (info.Name == FileName ? length : length - SplitAt))
+                    state.packIssue = info.Name;
+                else
+                    using (OpenPackForRead(Assembly.GetExecutingAssembly().Location, false, 1)) state.pack = true;
+            }
+            catch (InvalidDataException) { state.packIssue = Path.GetFileName(path); }
+            catch (UnauthorizedAccessException) { state.packIssue = "unreadable"; }
+            catch (IOException) { state.packIssue = "unreadable"; }
+            return state;
+        }
+
+        internal static bool HasOptional { get { return InspectOptional().pack; } }
+
         internal static FileStream OpenPack(string executable, bool backrooms = false)
+        {
+            return OpenPackForRead(executable, backrooms, 65536);
+        }
+
+        static FileStream OpenPackForRead(string executable, bool backrooms, int bufferSize)
         {
             string folder = Path.GetDirectoryName(executable);
             string split = Path.Combine(folder, backrooms ? "Mimi-4.11-backrooms.pack" : "Mimi-4.11-l4d2.pack");
@@ -63,9 +113,9 @@ internal partial class Studio
             FileStream s = null;
             try
             {
-                s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.None);
+                s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize, FileOptions.None);
                 if (s.Length != expected)
-                    throw new InvalidDataException("资源包不完整。请在原目录重新运行安装器。\n" + path);
+                    throw new InvalidDataException(Recovery(Path.GetFileName(path)));
                 if (separate && !backrooms)
                 {
                     // L4D2 is the only section without a copy of the USB header.
@@ -78,7 +128,7 @@ internal partial class Studio
                             || tail.ReadInt64() != length - WorkshopOffset - 24
                             || tail.ReadInt64() != 0x4D4D534A44594C34L
                         )
-                            throw new InvalidDataException("求生之路 2 资源版本不匹配。请用安装器重新下载。");
+                            throw new InvalidDataException(Recovery(Path.GetFileName(path)));
                     }
                     s.Position = 0;
                 }
@@ -86,7 +136,7 @@ internal partial class Studio
                 {
                     using (var header = new BinaryReader(s, Encoding.UTF8, true))
                         if (Encoding.ASCII.GetString(header.ReadBytes(72)) != identity)
-                            throw new InvalidDataException("资源包版本不匹配。请使用 4.11 的资源。");
+                            throw new InvalidDataException(Recovery(Path.GetFileName(path)));
                 }
                 return s;
             }
@@ -97,7 +147,7 @@ internal partial class Studio
                 throw new IOException(
                     backrooms
                         ? "未找到后室资源。请打开 Mimi-mods 安装器，选择启动器所在文件夹并开始安装。"
-                        : "还没下载求生之路 2 模组。请重新打开安装器，勾选「求生之路 2」，安装到同一文件夹。",
+                        : "未找到求生之路 2 资源包。请回到本程序点击「下载模组包」。",
                     e
                 );
             }

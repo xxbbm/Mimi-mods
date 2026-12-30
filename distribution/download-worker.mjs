@@ -45,7 +45,8 @@ export async function serve(request,env,ctx,table=objects) {
   if(!env.PACKS) return empty(503,{'Retry-After':'60'})
   const [start,end]=span, length=end-start+1, head=request.method==='HEAD'
   const streams=[]
-  // Each request reads at most one volume or the two halves of a single ZIP.
+  // Keep reads bounded even for the full offline installer and malformed catalogs.
+  if(!Array.isArray(file.chunks) || !file.chunks.length || file.chunks.length>3) return empty(503)
   let offset=0
   try {
     for(const [key,size] of file.chunks) {

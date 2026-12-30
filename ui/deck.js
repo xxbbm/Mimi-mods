@@ -30,7 +30,13 @@ for(const [i,b] of [...document.querySelectorAll('.device')].entries()){
  b.addEventListener('blur',reset);addEventListener('blur',reset);
  reduced.addEventListener('change',start);
 }
-const BASEMODS=[["自动寻路","显示队友路线和解谜提示","地面路线会跟随跑跳。靠近支持的门锁、面板或电脑时，会显示解谜线索。","M  打开导航和设置"],["盖亚枪械","按 B 选择狂徒或幻影","商店里可以选盖亚狂徒或侦察幻影。房主可开启队友伤害，换关后自动关闭。","B 选枪 · 左键射击 · 右键开镜 · R 换弹"],["更好的聊天","收到新消息时自动显示","收到消息时聊天框会自动显示，打字时保持可见，历史消息位置不变。","Enter 输入 · Esc 取消"],["去雾除草","移除雾气和草丛","移除雾气和草丛，同时调整提示位置，减少文字重叠。","进入游戏后自动生效"],["可爱字体","更换字体，兼容汉化","替换游戏字体，可与中文翻译同时启用。","进入游戏后查看效果"],["建模替换","替换游戏模型和贴图","替换模型和贴图。配合中文翻译使用时，第 7 张便条会切换为中文版。","重新启动游戏后生效"],["中文翻译","补全聊天和解谜提示译文","补全聊天、自动存档和解谜提示等处的中文文本。","在游戏设置中选择简体中文"],["视野上限 150","视野可调至 50–150","将视野的可调范围扩展到 50 至 150，仍可使用手柄调整。","游戏设置 · 视野"],["16 人房间","私人房间支持 16 人","提高私人房间的人数上限。创建房间时可按需要调节人数。","最多 16 人"],["B通压了","仅你存活时播放音乐","多人游戏只剩你存活时会播放音乐。队友复活或更换地图后停止。","满足条件时自动播放"],["三连 ESC 重启","1 秒内连按 3 次重开","仅适用于故事模式的简单或普通难度。单人玩家或房主可重开当前关卡。","1 秒内连按 3 次 Esc"],["房间管理","房主按 F1 管理成员","房主可查看邀请码、管理最多 16 名成员并设置房间保护。","F1 打开面板 · 仅限房主"]];
+const BASEMODS=[["自动寻路","显示队友路线和解谜提示","地面路线会跟随跑跳。靠近支持的门锁、面板或电脑时，会显示解谜线索。","默认 M 打开导航和设置"],["盖亚枪械","默认 B 选择狂徒或幻影","商店里可以选盖亚狂徒或侦察幻影。房主可开启队友伤害，换关后自动关闭。","默认 B 选枪 · 左键射击 · 右键开镜 · R 换弹"],["更好的聊天","收到新消息时自动显示","收到消息时聊天框会自动显示，打字时保持可见，历史消息位置不变。","Enter 输入 · Esc 取消"],["去雾除草","移除雾气和草丛","移除雾气和草丛，同时调整提示位置，减少文字重叠。","进入游戏后自动生效"],["可爱字体","更换字体，兼容汉化","替换游戏字体，可与中文翻译同时启用。","进入游戏后查看效果"],["建模替换","替换游戏模型和贴图","替换模型和贴图。配合中文翻译使用时，第 7 张便条会切换为中文版。","重新启动游戏后生效"],["中文翻译","补全聊天和解谜提示译文","补全聊天、自动存档和解谜提示等处的中文文本。","在游戏设置中选择简体中文"],["视野上限 150","视野可调至 50–150","将视野的可调范围扩展到 50 至 150，仍可使用手柄调整。","游戏设置 · 视野"],["16 人房间","私人房间支持 16 人","提高私人房间的人数上限。创建房间时可按需要调节人数。","最多 16 人"],["B通压了","仅你存活时播放音乐","多人游戏只剩你存活时会播放音乐。队友复活或更换地图后停止。","满足条件时自动播放"],["三连 ESC 重启","1 秒内连按 3 次重开","仅适用于故事模式的简单或普通难度。单人玩家或房主可重开当前关卡。","1 秒内连按 3 次 Esc"],["房间管理","房主默认按 F1 管理成员","房主可查看邀请码、管理最多 16 名成员并设置房间保护。","默认 F1 打开面板 · 仅限房主"]];
+const menuGroup=[0,1,11];
+function withMenuGroup(ids){
+ const out=new Set(ids);
+ if(menuGroup.some(i=>out.has(i)))for(const i of menuGroup)out.add(i);
+ return [...out].sort((a,b)=>a-b)
+}
 let revealAfter=680;
 function springValue(){return {value:0,velocity:0}}
 function springStep(state,goal,k,d,dt){
@@ -707,8 +713,12 @@ items.forEach(([name,note,description,shortcut],i)=>{
  btn.addEventListener('click',()=>{
    if(blockTap){blockTap=false;return}
    const on=!shown.has(i);
-   if(bulkFlight){bulkFlight.manual.add(i);wipeClipping(tile)}
-   if(on){chosen.add(i);shown.add(i)}else{chosen.delete(i);shown.delete(i)}
+   const linked=items===BASEMODS&&menuGroup.includes(i);
+   for(const id of linked?menuGroup:[i]){
+    if(bulkFlight){bulkFlight.manual.add(id);wipeClipping(tiles[id])}
+    if(on){chosen.add(id);shown.add(id)}else{chosen.delete(id);shown.delete(id)}
+   }
+   if(linked)toast('导航、盖亚枪械和房间管理会一起安装或移出。');
    selectWater(on);
    update(shown);
  });

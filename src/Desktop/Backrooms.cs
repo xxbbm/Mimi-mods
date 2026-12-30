@@ -109,24 +109,12 @@ internal partial class Studio
             return String.Join(" + ",parts);
         }
 
-        static string ParseKey(string label)
-        {
-            if (String.IsNullOrEmpty(label) || label.Length > 80) throw new InvalidDataException("无效按键。");
-            var parts = label.Split(new[] { " + " }, StringSplitOptions.None);
-            var mods = parts.Take(parts.Length-1).ToArray();
-            var key = BindKeys.All.FirstOrDefault(k => KeyText(k) == parts.Last());
-            if (key == null || mods.Distinct().Count() != mods.Length ||
-                mods.Any(s => !(new[] { "Shift","Ctrl","Alt","Cmd" }).Contains(s)))
-                throw new InvalidDataException("无法识别按键 " + label);
-            parts[parts.Length-1] = key.Id;
-            return String.Join("+",parts);
-        }
-
         object KeysState()
         {
-            if (keysFile == null) keysFile = InputStore.Open();
+            if (keysFile == null)
+                keysFile = testMode ? new InputStore(Path.Combine(settings, "Input.ini")) : InputStore.Open();
             return new { undo=keysFile.CanUndo, rows=keysFile.Model.Actions.Select(a => new {
-                id=a.Token, values=a.Keys.Select(FormatKey).ToArray(), defaults=a.Defaults.Select(FormatKey).ToArray()
+                id=a.Token, values=a.Keys.Select(FormatKey).ToArray()
             }).ToArray() };
         }
 
@@ -137,28 +125,10 @@ internal partial class Studio
             if (r.action == "keyRestore") keysFile.Undo();
             else
             {
-                var actions = keysFile.Model.Actions;
-                Package.Check(r.names != null && r.rows != null && r.rows.Length == actions.Count &&
-                    r.names.Length == actions.Count && r.names.Distinct().Count() == actions.Count, "按键配置不完整。");
-                var pending = new Dictionary<BindAction,string[]>();
-                for (int i = 0; i < r.rows.Length; i++)
-                {
-                    var a = keysFile.Model.Get(r.names[i]);
-                    var list = r.rows[i];
-                    Package.Check(list != null && list.Length <= 128, "单个操作绑定的按键过多。");
-                    // Preserve unknown engine keys when the row has not been touched.
-                    if (list.SequenceEqual(a.Keys.Select(FormatKey))) continue;
-                    var parsed = list.Select(ParseKey).Distinct().ToArray();
-                    Package.Check(!a.Axis || parsed.All(v => !v.Contains("+")), "移动方向不能使用组合键。");
-                    pending.Add(a,parsed);
-                }
-                var old = pending.Keys.ToDictionary(a => a, a => a.Keys.ToArray());
-                try
-                {
-                    foreach (var pair in pending) pair.Key.Set(pair.Value);
-                    keysFile.Apply();
-                }
-                catch { foreach (var pair in old) pair.Key.Set(pair.Value); throw; }
+                Package.Check(r.names != null && r.names.Length == 1, "请选择一个按键。");
+                var key = BindKeys.All.FirstOrDefault(k => KeyText(k) == r.names[0]);
+                Package.Check(key != null, "无效按键。");
+                keysFile.ReplaceBinding(r.value, key.Id);
             }
             return KeysState();
         }

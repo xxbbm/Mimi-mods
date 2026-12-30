@@ -146,7 +146,7 @@ internal static class Package
         using (Stream stream = Resource("Plan"))
         {
             Check(
-                Hash(stream) == "9DB05AB893EB425810D6D88A9520AC3F79602B4A800433D834E0C99459A41814",
+                Hash(stream) == "B361E337BAE9E613B97602FDAEA2C9B2DC07C035894058FE2B415027AAA89CE2",
                 "清单校验失败。请重新获取安装器。"
             );
             stream.Position = 0L;
@@ -181,11 +181,23 @@ internal static class Package
                     if (asset.Retired)
                     {
                         Check(
-                            asset.Owner == "gaia"
-                                && (
-                                    asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/CrestAudio.dll"
-                                    || asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/crest.pcm"
-                                ),
+                            (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/CrestAudio.dll")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/crest.pcm")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/take.png")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put.png")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/set.png")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/CheatManagerEnablerMod/Scripts/main.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/ConsoleCommandsMod/Scripts/dump_object.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/ConsoleCommandsMod/Scripts/main.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/ConsoleCommandsMod/Scripts/set.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/ConsoleCommandsMod/Scripts/summon_unloaded_assets.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/ConsoleEnablerMod/Scripts/main.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/Keybinds/Scripts/main.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/LineTraceMod/Scripts/main.lua")
+                            || (asset.Owner == "UE4SS" && asset.Rel == "Binaries/Win64/ue4ss/Mods/SplitScreenMod/Scripts/main.lua")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put2.png")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png")
+                            || (asset.Owner == "gaia" && asset.Rel == "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/RosterUI.dll"),
                             "旧版本文件路径异常。"
                         );
                     }
@@ -210,41 +222,40 @@ internal static class Package
         }
         Check(
             Modules.Count == 12
-                && Files.Count == 88
-                && Files.Values.Count((Asset x) => x.Retired) == 2
+                && Files.Count == 206
+                && Files.Values.Count((Asset x) => x.Retired) == 17
                 && Files.ContainsKey("Content/Paks/~mods/ZZZ_Notes07_CN_9_P.pak"),
             "安装清单不完整。"
         );
     }
 
-    // Newer 4.11 scripts override some older entries in the pack. Only the selected
-    // overlays need to be present. Never fall back to an outdated script.
+    // The original 4.11 pack is shared with older launchers. Its directory
+    // still contains superseded and retired files. Validate those entries
+    // against their original lengths, but never install them from the pack.
     internal static void ValidatePayload(IEnumerable<Asset> selected)
     {
-        foreach (Asset asset in selected.Where(UsesOverlay))
-            CheckOverlay(asset.Rel);
-        using (Stream stream2 = Resource("Files"))
+        foreach (Asset asset in selected)
         {
-            using (ZipArchive zipArchive = new ZipArchive(stream2, ZipArchiveMode.Read))
-            {
-                Check(
-                    zipArchive.Entries.Count
-                        == Files.Values.Count((Asset x) => !x.Retired && !OutsideArchive(x.Rel)),
-                    "文件数量不符。"
-                );
-                HashSet<string> hashSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (ZipArchiveEntry entry in zipArchive.Entries)
-                {
-                    Check(
-                        hashSet.Add(entry.FullName)
-                            && !OutsideArchive(entry.FullName)
-                            && Files.ContainsKey(entry.FullName)
-                            && !Files[entry.FullName].Retired
-                            && ZipLength(Files[entry.FullName]) == entry.Length,
-                        "文件目录异常。"
-                    );
-                }
-            }
+            Check(!asset.Retired && Files.ContainsKey(asset.Rel), "无法安装旧版文件。");
+            if (!InMenuArt(asset.Rel) && UsesOverlay(asset))
+                CheckOverlay(asset.Rel);
+        }
+        using (var archive = new ZipArchive(Resource("Files"), ZipArchiveMode.Read))
+            CheckDirectory(archive, false);
+        using (var art = new ZipArchive(Resource("Mimi.MenuArt"), ZipArchiveMode.Read))
+            CheckDirectory(art, true);
+    }
+
+    private static void CheckDirectory(ZipArchive archive, bool menu)
+    {
+        var expected = new HashSet<string>(Files.Keys.Where(name => menu ? InMenuArt(name) : InBase(name)),
+            StringComparer.Ordinal);
+        Check(archive.Entries.Count == expected.Count, "文件数量不符。");
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            Check(expected.Remove(entry.FullName), "文件目录异常。");
+            Asset asset = Files[entry.FullName];
+            Check(entry.Length == (menu ? asset.Size : ZipLength(asset)), "文件长度异常。" + entry.FullName);
         }
     }
 
@@ -252,6 +263,7 @@ internal static class Package
     {
         HashSet<string> hashSet = new HashSet<string>(keys);
         Check(hashSet.All((string k) => Modules.Any((Module m) => m.Key == k)), "模组选项异常。");
+        if (hashSet.Overlaps(MenuGroup)) hashSet.UnionWith(MenuGroup);
         foreach (Module module in Modules)
         {
             if (hashSet.Contains(module.Key))
@@ -270,6 +282,7 @@ internal static class Package
     {
         if (list.All(change => change.Next == "-"))
             return;
+        using (var art = new ZipArchive(Resource("Mimi.MenuArt"), ZipArchiveMode.Read))
         using (Stream stream = Resource("Files"))
         {
             using (ZipArchive zipArchive = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -280,7 +293,7 @@ internal static class Package
                     if (change.Next != "-")
                     {
                         string path = System.IO.Path.Combine(folder, "new-" + i + ".bin");
-                        using (Stream stream2 = OpenAsset(zipArchive, change.A.Rel))
+                        using (Stream stream2 = OpenAsset(zipArchive, art, change.A))
                         {
                             using (
                                 FileStream fileStream = File.Open(
@@ -313,6 +326,24 @@ internal static class Package
         }
     }
 
+    internal static readonly string[] MenuGroup = { "guide", "gaia", "hostpanel" };
+
+    private const string Mods = "Binaries/Win64/ue4ss/Mods/";
+
+    private static bool InMenuArt(string name)
+    {
+        return name.StartsWith(Mods + "MMSHost/Scripts/Mimi/", StringComparison.Ordinal)
+            || name == Mods + "B通压了/Scripts/ETBLastAudio.dll";
+    }
+
+    private static bool InBase(string name)
+    {
+        return !OutsideArchive(name)
+            && (!InMenuArt(name) || ReplacedEntries.ContainsKey(name))
+            && name != Mods + "GaiaRifle/Scripts/CrestAudio.dll"
+            && name != Mods + "GaiaRifle/Scripts/crest.pcm";
+    }
+
     private static bool OutsideArchive(string name)
     {
         return name == "Binaries/Win64/ue4ss/Mods/MMSRestart/Scripts/main.lua"
@@ -321,11 +352,14 @@ internal static class Package
             || name == "Binaries/Win64/ue4ss/Mods/MMSHost/enabled.txt";
     }
 
-    private static Stream OpenAsset(ZipArchive archive, string name)
+    internal static Stream OpenAsset(ZipArchive archive, ZipArchive art, Asset asset)
     {
-        if (UsesOverlay(Files[name]))
-            return Resource(name);
-        return archive.GetEntry(name).Open();
+        Check(!asset.Retired, "无法安装旧版文件。");
+        if (InMenuArt(asset.Rel))
+            return art.GetEntry(asset.Rel).Open();
+        if (UsesOverlay(asset))
+            return Resource(asset.Rel);
+        return archive.GetEntry(asset.Rel).Open();
     }
 
     private static void CheckOverlay(string name)
@@ -339,6 +373,9 @@ internal static class Package
 
     private static readonly Dictionary<string, long> ReplacedEntries = new Dictionary<string, long>
     {
+        { Mods + "mods.json", 682L },
+        { Mods + "mods.txt", 220L },
+        { Mods + "B通压了/Scripts/ETBLastAudio.dll", 3584L },
         { "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png", 20644L },
         { "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put2.png", 125393L },
         { "Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put.png", 125701L },

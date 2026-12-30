@@ -15,18 +15,21 @@ export async function verifyFile(path,file,request=fetch) {
   const url=cdn+path
   const name=path.split('/').pop()
   assert.match(name,/^[A-Za-z0-9._-]+$/)
-  const route=delivery(new Request(site+'/api/delivery?file='+name),'1')
+  const tag=name==='Mimi-mods.exe'?'&tag='+path.split('/').at(-2):''
+  const route=delivery(new Request(site+'/api/delivery?file='+name+tag),'1')
   assert.equal(route.status,307)
   assert.equal(route.headers.get('location'),url)
   assert.ok(Number.isSafeInteger(file.size) && file.size>=65536)
   assert.match(file.sha,/^[0-9a-f]{64}$/)
-  const zip=name.endsWith('.zip')
-  assert.equal(file.chunks.length,zip?2:1)
+  assert.ok(file.chunks.length>=1 && file.chunks.length<=3)
+  if(name.endsWith('.bin'))assert.equal(file.chunks.length,1)
+  assert.ok(file.chunks.every(([,size])=>Number.isSafeInteger(size) && size>0))
   assert.equal(file.chunks.reduce((n,[,size])=>n+size,0),file.size)
   const checks=[[0,65535],[file.size-65536,file.size-1]]
-  if (zip) {
-    const cut=file.chunks[0][1]
-    checks.push([cut-4,cut+3])
+  let cut=0
+  for (const [,size] of file.chunks.slice(0,-1)) {
+    cut+=size
+    checks.push([Math.max(0,cut-4),Math.min(file.size-1,cut+3)])
   }
   const options={redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'}
   const full=await request(url,{...options,signal:AbortSignal.timeout(600000)})
@@ -71,9 +74,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   const [, , dir,mode]=process.argv
   assert.ok(dir && (!mode || mode==='--backrooms'),'Expected staging directory [--backrooms]')
   const entries=Object.entries(JSON.parse(await readFile(join(dir,'catalog.json'),'utf8')))
-  assert.equal(entries.length,33)
+  assert.equal(entries.length,35)
   const chosen=entries.filter(([path])=>!mode || !path.includes('/l4d2-'))
-  assert.equal(chosen.length,mode?5:33)
+  assert.equal(chosen.length,mode?7:35)
   let total=0
   for(const [path,file] of chosen) {
     const n=await verifyFile(path,file)

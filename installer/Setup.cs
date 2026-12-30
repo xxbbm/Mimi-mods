@@ -20,8 +20,8 @@ using Shape = System.Windows.Shapes.Path;
 
 [assembly: AssemblyTitle("Mimi-mods 在线安装器")]
 [assembly: AssemblyProduct("Mimi-mods")]
-[assembly: AssemblyFileVersion("4.11.2.6")]
-[assembly: AssemblyVersion("4.11.2.6")]
+[assembly: AssemblyFileVersion("4.11.2.7")]
+[assembly: AssemblyVersion("4.11.2.7")]
 
 internal sealed partial class Setup
 {
@@ -103,6 +103,9 @@ internal sealed partial class Setup
         if (locationFile != null) lastFolderFile = locationFile;
         using (var markup = Open("Window"))
             window = (Window)XamlReader.Load(markup);
+        string release = typeof(Setup).Assembly.GetName().Version.ToString();
+        Find<TextBlock>("ReleaseTag").Text = "v" + release;
+        Find<TextBlock>("SettingsRelease").Text = "Mimi-mods   " + release;
         var desk = SystemParameters.WorkArea;
         double scale = Math.Min(1, Math.Min(desk.Width / window.Width, desk.Height / window.Height));
         window.Width *= scale;

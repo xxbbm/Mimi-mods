@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9fafc">
   <title>Mimi-mods · 逃离后室模组启动器</title>
-  <meta name="description" content="下载 Mimi-mods 4.11.2.6 Windows 安装器。管理逃离后室模组、按键和手柄映射，求生之路 2 模组可单独选装。">
+  <meta name="description" content="下载 Mimi-mods 4.11.2.7 Windows 安装器。管理逃离后室模组，试用按键、菜单和聊天框设置。求生之路 2 模组可单独选装。">
   <link rel="canonical" href="https://mimi.pwpxx.top/">
   <link rel="icon" href="/assets/MMSJDY.png">
   <link rel="preload" href="/assets/launcher.png" as="image">
@@ -42,18 +42,21 @@
     </svg>
     <main class="hero wrap">
       <div class="copy">
-        <div class="edition"><i></i> MIMI-MODS <span>4.11.2.6</span></div>
+        <div class="edition"><i></i> MIMI-MODS <span>4.11.2.7</span></div>
         <h1>逃离后室<br>模组启动器<b></b></h1>
-        <p>选模组、改按键，设置手柄映射和按键宏。<br>安装前能看到改动，装完还能恢复上一步。</p>
+        <p>选模组、改按键，设置手柄映射和按键宏。<br>进游戏按 F1 管房间，按 M 导航，按 B 选枪。</p>
         <div class="download-line">
           <a class="dr" href="/Mimi-mods-Setup.exe" download="Mimi-mods-Setup.exe" aria-label="下载 Windows 安装器">
             <span class="dr-txt"><svg class="icon"><use href="#down"/></svg>下载 Windows 安装器</span>
             <svg class="dr-ring" width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><circle class="bg" cx="16" cy="16" r="13"/><circle class="fg" cx="16" cy="16" r="13"/></svg>
             <span class="dr-ok"><svg class="icon"><use href="#tick"/></svg></span>
           </a>
-          <a class="how" id="moreFiles" href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.6" aria-controls="downloads">更多下载<svg class="icon" aria-hidden="true"><use href="#chev"/></svg></a>
+          <a class="community" href="https://qm.qq.com/q/bkAeZlsJB8" target="_blank" rel="noopener noreferrer" aria-label="加入 Mimi-mods QQ 交流群（新窗口打开）">加入 QQ 交流群</a>
         </div>
-        <div class="spec" id="system"><svg class="icon"><use href="#win"/></svg>Windows 10 / 11 · 64 位 <span></span> 仅供非商业使用</div>
+        <div class="download-meta">
+          <div class="spec" id="system"><svg class="icon"><use href="#win"/></svg>Windows 10 / 11 · 64 位 <span></span> 仅供非商业使用</div>
+          <a class="how" id="moreFiles" href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.7" aria-controls="downloads">更多下载<svg class="icon" aria-hidden="true"><use href="#chev"/></svg></a>
+        </div>
         <div id="receipt" role="status"></div>
       </div>
       <div class="showcase">
@@ -69,13 +72,17 @@
           <div class="tabs" role="group" aria-label="切换体验页面">
           <span class="pill" aria-hidden="true"></span>
           <button type="button" aria-pressed="true" data-pic="launcher" data-caption="逃离后室模组库，点击卡片可选择 12 项模组">模组库</button>
-          <button type="button" aria-pressed="false" data-pic="nav1" data-caption="按键编辑器，支持搜索和组合键">按键</button>
+          <button type="button" aria-pressed="false" data-pic="nav1" data-caption="点一个动作，再按键盘键或鼠标键，也可以选滚轮双向">按键</button>
           <button type="button" aria-pressed="false" data-pic="mapping" data-caption="手柄映射，点击手柄上的按键即可修改">手柄</button>
           <button type="button" aria-pressed="false" data-pic="macro" data-caption="按键宏，录制按键并调整每一步的间隔">按键宏</button>
           <button type="button" aria-pressed="false" data-pic="nav2" data-caption="外观设置，支持更换主题、图标和壁纸">外观</button>
           <button type="button" aria-pressed="false" data-pic="nav3" data-caption="求生之路 2 模组库，可按需选装">求生 2</button>
           </div>
-          <div class="live-note" id="experienceHint"><span>在线体验 · 不会改动电脑文件</span><button type="button" class="expand" aria-controls="live" aria-expanded="false"><svg class="icon"><use href="#expand"/></svg><span>放大操作</span></button></div>
+          <div class="live-note" id="experienceHint">
+            <span>在线体验 · 不改动电脑文件</span>
+            <button type="button" class="menu-demo" aria-controls="live" hidden>游戏内设置</button>
+            <button type="button" class="expand" aria-controls="live" aria-expanded="false"><svg class="icon"><use href="#expand"/></svg><span>放大操作</span></button>
+          </div>
         </div>
       </div>
     </main>
@@ -83,23 +90,23 @@
   <dialog id="downloads" aria-labelledby="filesTitle" aria-describedby="filesNote">
     <div class="files-body">
       <div class="files-top">
-        <div class="eyebrow"><i></i> MIMI-MODS　4.11.2.6</div>
+        <div class="eyebrow"><i></i> MIMI-MODS　4.11.2.7</div>
         <form method="dialog"><button type="submit" class="files-close" aria-label="关闭更多下载" autofocus><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
       </div>
       <h2 id="filesTitle">更多下载</h2>
       <p id="filesNote">只玩《逃离后室》？按你的情况选一个就好。</p>
       <div class="file-options">
-        <a href="/api/delivery?file=Mimi-mods-4.11.2.6-Backrooms-Offline.zip" download="Mimi-mods-4.11.2.6-Backrooms-Offline.zip">
+        <a href="/api/delivery?file=Mimi-mods-4.11.2.7-Backrooms-Offline.zip" download="Mimi-mods-4.11.2.7-Backrooms-Offline.zip">
           <span><strong>后室完整离线包</strong><small>含启动器和 12 项模组，全部解压后打开即可。</small></span>
-          <bdi>341 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+          <bdi>625 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
         </a>
-        <a href="/Mimi-mods-4.11.2.6-Backrooms-Patch.zip" download>
+        <a href="/Mimi-mods-4.11.2.7-Backrooms-Patch.zip" download>
           <span><strong>老用户更新补丁</strong><small>已有后室资源包？保留原来的 .pack 文件。</small></span>
-          <bdi>9.9 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+          <bdi>294 MB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
         </a>
-        <a href="/Mimi-mods-4.11.2.6-Report-Only.zip" download>
+        <a href="/Mimi-mods-4.11.2.7-Report-Only.zip" download>
           <span><strong>联机排查工具</strong><small>只在本机生成报错摘要。上面两个包都已包含。</small></span>
-          <bdi>102 KB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+          <bdi>109 KB</bdi><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
         </a>
       </div>
       <div id="alternate" hidden>
@@ -109,8 +116,8 @@
         </div>
         <progress id="transferProgress" value="0" max="1" aria-label="后室完整包下载进度" hidden></progress>
       </div>
-      <p class="apply-note">从 4.11.2.1 至 4.11.2.5 更新？保留原来的模组包即可。更早的版本请在更新后核对勾选，点一次「应用并更新」。</p>
-      <div class="files-links"><a href="/SHA256SUMS.txt" target="_blank" rel="noopener">核对 SHA-256</a><a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.6" target="_blank" rel="noopener">GitHub 备用下载 <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
+      <p class="apply-note">更新后先退出游戏，打开新版启动器，核对勾选并点一次「应用并更新」，把新版模组装进游戏。</p>
+      <div class="files-links"><a href="/SHA256SUMS.txt" target="_blank" rel="noopener">核对 SHA-256</a><a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.7" target="_blank" rel="noopener">GitHub 备用下载 <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
     </div>
   </dialog>
   <section class="guide" id="guide" aria-labelledby="guideTitle">
@@ -123,7 +130,7 @@
             <span class="count">1</span><span><strong>打开下载好的安装器</strong><small>双击 <bdi>Mimi-mods-Setup.exe</bdi>。看到「安装并继续」就点一下，按提示完成。直接进入安装界面时，跟着教程走就好。</small></span>
           </button>
           <button type="button" aria-pressed="false" data-step="both">
-            <span class="count">2</span><span><strong>选游戏，点「开始安装」</strong><small>默认安装后室，约 348 MB。也玩《求生之路 2》就勾选它，额外下载约 2.77 GB。安装后桌面上会有快捷方式。</small></span>
+            <span class="count">2</span><span><strong>选游戏，点「开始安装」</strong><small>默认安装后室，约 632 MB。也玩《求生之路 2》就勾选它，额外下载约 2.77 GB。安装后桌面上会有快捷方式。</small></span>
           </button>
           <button type="button" aria-pressed="false" data-step="success">
             <span class="count">3</span><span><strong>打开 Mimi-mods，选模组</strong><small>先退出游戏，打开桌面快捷方式。确认游戏目录，点亮想用的模组卡片，再点「应用并更新」并确认。</small></span>
@@ -143,16 +150,28 @@
     </div>
     <div class="acc">
       <details name="help">
+        <summary>房间管理、导航和武器商店怎么打开？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>在「后室」里点亮「房间管理」「自动寻路」「盖亚枪械」中的任意一项，另外两项也会选中。点「应用并更新」后再启动游戏。<br>默认按 <bdi>F1</bdi> 管理房间（仅房主），按 <bdi>M</bdi> 打开导航，按 <bdi>B</bdi> 打开武器商店，也可以点左侧栏切换。菜单在屏幕左上角，导航会根据当前关卡显示路线。要换快捷键或调菜单大小，请先退出游戏，在启动器左上角点 <bdi>MM</bdi> →「游戏内设置」，改好后点「确认保存」。</div>
+      </details>
+      <details name="help">
+        <summary>聊天框平时会挡住画面吗？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>勾选「更好的聊天」后，收到新消息时聊天框会滑入，稍后自动收起。按 <bdi>Enter</bdi> 输入时会保持显示，按 <bdi>Esc</bdi> 取消。想调宽度或高度，请同时装上「房间管理」。退出游戏后点启动器左上角的 <bdi>MM</bdi> →「游戏内设置」，拖动两个聊天框滑块，点「确认保存」再进游戏。</div>
+      </details>
+      <details name="help">
+        <summary>怎么把蹲下改成滚轮上下都能触发？<svg class="icon"><use href="#chev"/></svg></summary>
+        <div>先退出游戏，打开启动器左侧的「按键」，点「下蹲」→「滚轮双向」→「确认保存」。要改成别的键，点想改的动作，再按一下键盘或鼠标上的按键，确认保存即可。想撤销这次修改，点「恢复备份」。</div>
+      </details>
+      <details name="help">
         <summary>跳过了教程，怎么再看？<svg class="icon"><use href="#chev"/></svg></summary>
         <div>点左上角的 <bdi>MM</bdi> 打开设置。安装器里可以重看安装步骤，启动器里可以分别看「模组安装」「手柄映射」「按键宏」。每一步都由你点「下一步」继续。界面语言也在这里切换。</div>
       </details>
       <details name="help">
         <summary>已经装过后室，还要重新下载模组吗？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>不用。退出游戏和旧启动器，运行新版安装器并选原来的 <bdi>Mimi-mods</bdi> 文件夹，点「更新启动器」。已校验的模组包会自动复用。离线玩家也可下载<a href="/Mimi-mods-4.11.2.6-Backrooms-Patch.zip" download>老用户更新补丁</a>，保留原来的 .pack 文件。从 4.11.2 或更早的版本升级时，打开新版核对勾选，点一次「应用并更新」，让联机修复生效。</div>
+        <div>不用。退出游戏和旧启动器，运行新版安装器并选原来的 <bdi>Mimi-mods</bdi> 文件夹，点「更新启动器」。已校验的模组包会自动复用。离线玩家也可下载<a href="/Mimi-mods-4.11.2.7-Backrooms-Patch.zip" download>老用户更新补丁</a>，保留原来的 .pack 文件。更新后打开新版启动器，核对勾选，再点一次「应用并更新」，让游戏里的模组也升级。</div>
       </details>
       <details name="help">
         <summary>怎么彻底卸载 Mimi-mods？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>先退出游戏。在 4.11.2.6 的启动器里点左上角 <bdi>MM</bdi> →「卸载 Mimi-mods」，核对目录后点「确认卸载」。若曾手动选择其他位置，可先点「补充游戏目录」。旧版提示「文件夹或文件含链接」时，请先用<a href="/Mimi-mods-4.11.2.6-Backrooms-Patch.zip" download>更新补丁</a>替换原目录中的启动器，无需改动 Steam 的目录链接。安装版也可从 Windows「已安装的应用」卸载。<br>程序会按记录移除模组、恢复备份，并清理启动器、模组包、快捷方式、设置、手柄映射、按键宏和缓存。想保留按键宏请先导出。游戏、存档、其他来源的模组和共享驱动会保留。</div>
+        <div>先退出游戏。在 4.11.2.7 的启动器里点左上角 <bdi>MM</bdi> →「卸载 Mimi-mods」，核对目录后点「确认卸载」。若曾手动选择其他位置，可先点「补充游戏目录」。旧版提示「文件夹或文件含链接」时，请先用<a href="/Mimi-mods-4.11.2.7-Backrooms-Patch.zip" download>更新补丁</a>替换原目录中的启动器，无需改动 Steam 的目录链接。安装版也可从 Windows「已安装的应用」卸载。<br>程序会按记录移除模组、恢复备份，并清理启动器、模组包、快捷方式、设置、手柄映射、按键宏和缓存。想保留按键宏请先导出。游戏、存档、其他来源的模组和共享驱动会保留。</div>
       </details>
       <details name="help">
         <summary>下载只有几 KB/s，怎么办？<svg class="icon"><use href="#chev"/></svg></summary>
@@ -160,7 +179,7 @@
       </details>
       <details name="help">
         <summary>游戏闪退了，怎么把崩溃记录发给作者？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>先保留当时的模组配置，在启动器里点左上角 <bdi>MM</bdi> →「导出崩溃记录」。两款游戏各显示最近 30 天内最多 5 条，核对后选「保存到桌面」或「复制摘要」，自行把文本和出错步骤发给作者。不会自动上传。<br>启动器打不开时，可用离线包中的「联机排查」，或单独下载<a href="/Mimi-mods-4.11.2.6-Report-Only.zip" download>联机排查工具</a>。解压后双击「生成联机摘要.exe」检查后室最近一次报错。请勿发送存档、账号或房间邀请码。</div>
+        <div>先保留当时的模组配置，在启动器里点左上角 <bdi>MM</bdi> →「导出崩溃记录」。两款游戏各显示最近 30 天内最多 5 条，核对后选「保存到桌面」或「复制摘要」，自行把文本和出错步骤发给作者。不会自动上传。<br>启动器打不开时，可用离线包中的「联机排查」，或单独下载<a href="/Mimi-mods-4.11.2.7-Report-Only.zip" download>联机排查工具</a>。解压后双击「生成联机摘要.exe」检查后室最近一次报错。请勿发送存档、账号或房间邀请码。</div>
       </details>
       <details name="help">
         <summary>以后怎么知道有新版？<svg class="icon"><use href="#chev"/></svg></summary>
@@ -172,11 +191,11 @@
       </details>
       <details name="help">
         <summary>GitHub 一直连不上，也可以安装吗？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>本页直接提供安装器和主程序。安装器和启动器都能自动从 GitHub 直连、R2 和 12 条备用镜像中选择线路，无需手动设置。若仍无法连接，可以把 <a href="/v4.11.2.6/Mimi-mods.exe" download>4.11.2.6 主程序</a> <bdi>Mimi-mods.exe</bdi> 和 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11">4.11 资源分卷</a>放在安装器旁的 <bdi>Mimi-mods-files</bdi> 文件夹。后室需要 <bdi>backrooms-01.bin</bdi> 至 <bdi>backrooms-04.bin</bdi>，求生 2 另需 <bdi>l4d2-01.bin</bdi> 至 <bdi>l4d2-28.bin</bdi>。</div>
+        <div>先试试本页的 Windows 安装器。安装器和启动器都能自动从 GitHub 直连、R2 和 12 条备用镜像中选择线路，无需手动设置。只玩后室还可以点「更多下载」，选择「后室完整离线包」。<br>要从其他电脑拷贝文件，可以把 <a href="/v4.11.2.7/Mimi-mods.exe" download>4.11.2.7 主程序</a> <bdi>Mimi-mods.exe</bdi> 和 <a href="https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11">4.11 资源分卷</a>放在安装器旁的 <bdi>Mimi-mods-files</bdi> 文件夹。后室需要 <bdi>backrooms-01.bin</bdi> 至 <bdi>backrooms-04.bin</bdi>，求生 2 另需 <bdi>l4d2-01.bin</bdi> 至 <bdi>l4d2-28.bin</bdi>。</div>
       </details>
       <details name="help">
         <summary>C 盘空间不够，怎么装到别的盘？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>安装器会优先在 D 盘创建 <bdi>D:\Mimi-mods</bdi>。D 盘不可用或空间不足时，会先找其他非系统盘。也可以点「更改位置」自己选，文件夹会自动创建。两个游戏的模组都装约需 3.12 GB。</div>
+        <div>安装器会优先在 D 盘创建 <bdi>D:\Mimi-mods</bdi>。D 盘不可用或空间不足时，会先找其他非系统盘。也可以点「更改位置」自己选，文件夹会自动创建。两个游戏的模组都装约需 3.40 GB。</div>
       </details>
       <details name="help">
         <summary>以后想装《求生之路 2》怎么办？<svg class="icon"><use href="#chev"/></svg></summary>
@@ -196,11 +215,11 @@
       </details>
       <details name="help">
         <summary>需要自己下载 .NET Framework 吗？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>通常不用。双击 <a href="/Mimi-mods-Setup.exe" download>Windows 安装器</a>，它会自动检查。已有 4.8 或 4.8.1 就直接进入安装。<br>看到「还差一个 Windows 组件」时，点「安装并继续」。安装器会从微软下载约 121 MB。按 Windows 和微软的提示确认，装好后会自动继续。提示重启时，先保存工作，重启后再打开安装器。<br>离线包和小补丁需要电脑已有相应组件。遇到缺少组件的提示，可以先打开上面的安装器。下载失败时也可到<a href="https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48" rel="noopener" target="_blank">微软官网下载 4.8 运行时</a>。</div>
+        <div>通常不用。双击 <a href="/Mimi-mods-Setup.exe" download>Windows 安装器</a>，它会自动检查。已有 4.8 或 4.8.1 就直接进入安装。<br>看到「还差一个 Windows 组件」时，点「安装并继续」。安装器会从微软下载约 121 MB。按 Windows 和微软的提示确认，装好后会自动继续。提示重启时，先保存工作，重启后再打开安装器。<br>离线包和更新补丁需要电脑已有相应组件。遇到缺少组件的提示，可以先打开上面的安装器。下载失败时也可到<a href="https://dotnet.microsoft.com/zh-cn/download/dotnet-framework/net48" rel="noopener" target="_blank">微软官网下载 4.8 运行时</a>。</div>
       </details>
       <details name="help">
         <summary>找不到安装器，或者打不开？<svg class="icon"><use href="#chev"/></svg></summary>
-        <div>在电脑浏览器里按 Ctrl + J 打开下载记录，找到 Mimi-mods-Setup.exe。如果没有下载记录，也可以<a href="https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods-Setup.exe">从 GitHub 直接下载</a>。请使用 64 位 Windows 10 或 11。无需提前安装 .NET，打开安装器后跟着提示走即可。完整动效界面需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener" target="_blank">Microsoft Edge WebView2</a> 运行时。安装器未做代码签名，如遇系统提示，请先核对来源与下方的 SHA-256。<code id="hash">详见 GitHub 发布页</code></div>
+        <div>在电脑浏览器里按 Ctrl + J 打开下载记录，找到 Mimi-mods-Setup.exe。如果没有下载记录，也可以<a href="https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.7/Mimi-mods-Setup.exe">从 GitHub 直接下载</a>。请使用 64 位 Windows 10 或 11。无需提前安装 .NET，打开安装器后跟着提示走即可。完整动效界面需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener" target="_blank">Microsoft Edge WebView2</a> 运行时。安装器未做代码签名，如遇系统提示，请先核对来源与下方的 SHA-256。<code id="hash">详见 GitHub 发布页</code></div>
       </details>
     </div>
   </section>

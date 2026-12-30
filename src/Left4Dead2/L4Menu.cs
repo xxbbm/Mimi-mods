@@ -211,7 +211,7 @@ internal partial class Studio
                     else
                         File.Copy(Join(stage, "next1"), path);
                     if (Hash(path) != (wanted == 0 ? manifest[i] : Expected(wanted)))
-                        throw new IOException("主界面安装文件校验失败。");
+                        throw wanted != 0 && i == 1 ? (Exception)PackWindow.PackError() : new IOException("主界面安装文件校验失败。");
                 }
                 if (wanted != 0)
                     File.WriteAllLines(Join(stage, "next.txt"), manifest);

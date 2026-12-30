@@ -14,13 +14,16 @@ internal partial class Studio
     {
         void UpdateDownloadButton()
         {
-            bool installed = PackWindow.HasOptional;
-            string label = installed ? "一键安装推荐模组" : "下载模组包";
+            var file = PackWindow.InspectOptional();
+            bool installed = file.pack;
+            string label = file.packIssue != null ?
+                (file.packIssue == "unreadable" ? "资源包无法读取" : "资源包损坏") : installed ? "一键安装推荐模组" : "下载模组包";
             var content = (StackPanel)recommended.Content;
             ((TextBlock)content.Children[1]).Text = label;
             recommended.IsEnabled = !running && (!installed || supported && root.Length > 0);
             Studio.Tip(
                 recommended,
+                file.packIssue != null ? PackWindow.Recovery(file.packIssue) :
                 installed ? "选择冲突组合、自动安装并排序" : "下载求生之路 2 模组包，约 2.77 GB"
             );
             AutomationProperties.SetName(recommended, label);
@@ -28,6 +31,13 @@ internal partial class Studio
 
         void OfferDownload()
         {
+            var file = PackWindow.InspectOptional();
+            if (file.packIssue != null)
+            {
+                s.Alert("请检查资源包", PackWindow.Recovery(file.packIssue));
+                UpdateDownloadButton();
+                return;
+            }
             if (
                 !s.Ask(
                     "下载求生之路 2 模组包？",
@@ -65,7 +75,7 @@ internal partial class Studio
             dialog.SetResourceReference(Window.BackgroundProperty, "Bg");
             using (var stop = new CancellationTokenSource())
             {
-                bool finished = false,
+                bool verified = false, finished = false,
                     downloading = false;
                 string message = null;
                 var pause = Studio.Btn(
@@ -125,11 +135,12 @@ internal partial class Studio
                                     stop.Token
                                 )
                         );
+                        verified = true;
                     }
                     catch (OperationCanceledException) { }
                     catch (UnauthorizedAccessException)
                     {
-                        message = "当前文件夹不能写入，请用安装器选择其他位置。";
+                        message = "当前文件夹不能写入，请将启动器放到可写文件夹后重试。";
                     }
                     catch (Exception ex)
                     {
@@ -146,8 +157,8 @@ internal partial class Studio
                 UpdateDownloadButton();
                 if (message != null)
                     s.Alert("下载暂未完成", message);
-                else if (PackWindow.HasOptional)
-                    Say("模组包已就绪，可选择想要的模组并安装。", "Good");
+                else if (verified && PackWindow.HasOptional)
+                    Say("资源包已验证，可选择想要的模组并安装。", "Good");
                 else
                     Say("下载已暂停。再次点击「下载模组包」即可继续。", "Accent");
             }

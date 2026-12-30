@@ -9,11 +9,13 @@ import assert from 'node:assert/strict'
 
 const [volumes, release, out] = process.argv.slice(2).map(p=>resolve(p))
 if (!volumes || !release || !out) throw Error('Expected three paths')
-const version='4.11.2.6'
-const archive='Mimi-mods-'+version+'-Backrooms-Offline.zip'
-const expectedZip='ba5ebbcaae65e9bbd6c0ce982bc5aa8c2a37fe92a9aa862bf4e1336be323376d'
-const expectedSize=340970822
-const boundary=160*1024*1024
+const version='4.11.2.7'
+// Only exact, already-built files are eligible. Each version gets its own private keys.
+const pinned=JSON.parse(await readFile(new URL('./release-'+version+'.json',import.meta.url),'utf8'))
+const targets=['Mimi-mods.exe','Mimi-mods-'+version+'-Backrooms-Patch.zip','Mimi-mods-'+version+'-Backrooms-Offline.zip']
+assert.deepEqual(Object.keys(pinned).sort(),targets.slice().sort())
+const boundary=160*1024*1024 // already uploaded 4.11.2.3–6 ZIPs
+const partSize=208*1024*1024 // at most three R2 reads for one response
 const pieces=join(out,'split'), pages=join(out,'pages')
 await mkdir(pieces,{recursive:true})
 await mkdir(pages,{recursive:true})
@@ -40,25 +42,33 @@ for (const row of files) {
   uploads.push({key,size,sha,path})
 }
 assert.equal(Object.keys(catalog).length,32)
-const zip=join(release,archive)
-await check(zip,expectedSize,expectedZip)
-const chunks=[]
-const combined=createHash('sha256')
-for (const [start,end] of [[0,boundary-1],[boundary,expectedSize-1]]) {
-  const key=archive+'.00'+(chunks.length+1),path=join(pieces,key),size=end-start+1
-  const hash=createHash('sha256')
-  for await(const data of createReadStream(zip,{start,end,highWaterMark:1024*1024}))hash.update(data)
-  try{await pipeline(createReadStream(zip,{start,end}),createWriteStream(path,{flags:'wx'}))}
-  catch(err){if(err.code!=='EEXIST')throw err}
-  const sha=await check(path,size,hash.digest('hex'))
-  for await(const buf of createReadStream(path,{highWaterMark:1024*1024}))combined.update(buf)
-  chunks.push([key,size])
-  uploads.push({key,size,sha,path})
+let totalBytes=3102277884
+for (const name of targets) {
+  const {size:length,sha:digest}=pinned[name]
+  assert.ok(Number.isSafeInteger(length) && length>0 && length<=3*partSize)
+  assert.match(digest,/^[0-9a-f]{64}$/)
+  const source=join(release,name)
+  await check(source,length,digest)
+  const prefix=name==='Mimi-mods.exe'?'Mimi-mods-'+version+'.exe':name
+  const chunks=[], combined=createHash('sha256')
+  for(let start=0;start<length;start+=partSize) {
+    const end=Math.min(start+partSize,length)-1
+    const key=prefix+'.'+String(chunks.length+1).padStart(3,'0')
+    const path=join(pieces,key),size=end-start+1
+    try{await pipeline(createReadStream(source,{start,end}),createWriteStream(path,{flags:'wx'}))}
+    catch(err){if(err.code!=='EEXIST')throw err}
+    const sha=await check(path,size)
+    for await(const buf of createReadStream(path,{highWaterMark:1024*1024}))combined.update(buf)
+    chunks.push([key,size])
+    uploads.push({key,size,sha,path})
+  }
+  assert.equal(combined.digest('hex'),digest,'Bad staging file for '+name)
+  catalog['/releases/download/v'+version+'/'+name]={size:length,sha:digest,chunks}
+  totalBytes+=length
 }
-assert.equal(combined.digest('hex'),expectedZip)
-catalog['/releases/download/v'+version+'/'+archive]={size:expectedSize,sha:expectedZip,chunks}
 const total=uploads.reduce((sum,u)=>sum+u.size,0)
-assert.equal(total,3102277884+expectedSize)
+assert.equal(total,totalBytes)
+assert.equal(new Set(uploads.map(u=>u.key)).size,uploads.length)
 await writeFile(join(out,'upload-local.json'),JSON.stringify(uploads,null,2))
 await writeFile(join(out,'catalog.json'),JSON.stringify(catalog,null,2))
 console.log('Validated',uploads.length,'private objects,',Object.keys(catalog).length,'download paths,',total,'bytes')
@@ -71,7 +81,8 @@ if (!process.argv.includes('--objects-only')) {
   for (const [v,size,sha] of [
     ['4.11.2.3',340924486,'d903767ae9029736a26bad240dadbd263528744b10dab8dcd1fe5fb04fac96aa'],
     ['4.11.2.4',340969818,'680c833ff4e9300197210bfc1513f9c6065833d1e95a03dda8719f102a34d06d'],
-    ['4.11.2.5',340970555,'9ca7d30aee3fd55f2b74b163a7c737e4a2fb662cb261ed6037ca2f19e4502ac3']
+    ['4.11.2.5',340970555,'9ca7d30aee3fd55f2b74b163a7c737e4a2fb662cb261ed6037ca2f19e4502ac3'],
+    ['4.11.2.6',340970822,'ba5ebbcaae65e9bbd6c0ce982bc5aa8c2a37fe92a9aa862bf4e1336be323376d']
   ]) {
     const prior='Mimi-mods-'+v+'-Backrooms-Offline.zip'
     served['/releases/download/v'+v+'/'+prior]={

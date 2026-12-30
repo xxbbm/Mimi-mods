@@ -123,7 +123,7 @@ const environment={
    if(response.keys)setKeys(response.keys);
    else gameErrors.keys=response.keyError;
    savedPresets={back:response.presets,left:response.leftPresets};
-   usePresets('back');setPad(response.mapping);S.left.pack=response.optional;
+   usePresets('back');setPad(response.mapping);S.left.pack=response.optional;S.left.packIssue=response.packIssue;
    workspace.inert=false;renderHere(S.page);
    const guide=response.preferences?.guide;
    if(guide==='started'||guide?.startsWith('step')||(!guide&&!priorProfile))startGuide(true);

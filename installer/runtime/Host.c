@@ -1,6 +1,18 @@
 #include "Microsoft.h"
 #include <objbase.h>
+#include <shellapi.h>
 #include "Messages.h"
+
+// Windows PowerShell can append spaces to the raw wWinMain argument string.
+// Parse the full command line so self-checks never open the interactive installer.
+static BOOL isPackageCheck(LPCWSTR command) {
+    int count=0;
+    LPWSTR *argv=CommandLineToArgvW(command,&count);
+    if(!argv)return FALSE;
+    BOOL check=count==2 && wcscmp(argv[1],L"--check-package")==0;
+    LocalFree(argv);
+    return check;
+}
 
 static BOOL finishing,verifying;
 
@@ -102,7 +114,8 @@ static Outcome installVerified(const WCHAR *path,DWORD *code) {
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prior,PWSTR args,int show) {
     (void)instance; (void)prior; (void)show;
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
-    BOOL check=wcscmp(args,L"--check-package")==0;
+    (void)args;
+    BOOL check=isPackageCheck(GetCommandLineW());
     selectLanguage();
     INITCOMMONCONTROLSEX controls={sizeof controls,ICC_STANDARD_CLASSES|ICC_PROGRESS_CLASS};
     InitCommonControlsEx(&controls);

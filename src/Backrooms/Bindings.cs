@@ -159,6 +159,15 @@ internal static class BindKeys
         return value;
     }
 
+    // MouseWheelAxis remains readable in old files. New bindings use the
+    // discrete events that Unreal dispatches for scrolling in each direction.
+    internal static string[] SingleChoice(string id)
+    {
+        Package.Check(!String.IsNullOrEmpty(id) && ById.ContainsKey(id), "无效按键。");
+        string key = ById[id].Id;
+        return key == "MouseWheelAxis" ? new[] { "MouseScrollUp", "MouseScrollDown" } : new[] { key };
+    }
+
     internal static bool Overlap(string a, string b)
     {
         if (a == b)
@@ -223,9 +232,12 @@ internal sealed class BindAction
         {
             if (Keys.Count != 0)
             {
-                return string.Join("  /  ", Keys.Select(BindKeys.Pretty));
+                bool both = Keys.Contains("MouseScrollUp") && Keys.Contains("MouseScrollDown");
+                var labels = Keys.Select(k => both && (k == "MouseScrollUp" || k == "MouseScrollDown")
+                    ? "MouseWheelAxis" : k);
+                return string.Join("  /  ", labels.Distinct().Select(BindKeys.Pretty));
             }
-            return "未绑定键鼠";
+            return "未绑定";
         }
     }
 
@@ -663,11 +675,11 @@ internal sealed class InputModel
         return array;
     }
 
-    internal string[] Shared(BindAction a)
+    internal string[] Shared(BindAction a, string[] proposed)
     {
         return (
             from t in Actions
-            where t != a && t.Keys.Any((string k) => a.Keys.Any((string p) => BindKeys.Overlap(p, k)))
+            where t != a && t.Group != "其他" && t.Keys.Any(k => proposed.Any(p => BindKeys.Overlap(p, k)))
             select t.Title
         ).ToArray();
     }
@@ -734,12 +746,27 @@ internal sealed class InputStore
         GamePath.NoLink(Backup);
         Package.Check(
             File.Exists(PathName) == existed && snapshot.SequenceEqual(SafeRead(PathName)),
-            "游戏配置已在其他地方更改。请重新打开按键设置后再试，以免覆盖新键位。"
+            "游戏配置已在其他地方更改。此次未写入，请核对最新键位后再试。"
         );
         Package.Check(
             !existed || (File.GetAttributes(PathName) & FileAttributes.ReadOnly) == 0,
             "Input.ini 已设为只读。请先取消只读，再保存键位。"
         );
+    }
+
+    // Stage only the selected game action. Keep the current model unchanged
+    // if the file is stale, read-only, or the game is still running.
+    internal void ReplaceBinding(string token, string key)
+    {
+        var action = Model.Actions.FirstOrDefault(a => a.Token == token && a.Group != "其他");
+        Package.Check(action != null && Model.Changes == 0, "请重新读取按键文件。");
+        action.Set(BindKeys.SingleChoice(key));
+        try { Apply(); }
+        catch
+        {
+            action.Set(action.Original);
+            throw;
+        }
     }
 
     internal void Apply()

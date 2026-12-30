@@ -19,6 +19,27 @@ internal partial class Studio
             UpdateLayout();
             if (active != index || pages[index] == null || pages[index].Visibility != Visibility.Visible)
                 throw new Exception("Failed to activate tab " + index);
+            if (index == 1)
+            {
+                if (actionButtons.Count != 27 || actionButtons.Keys.Any(k => Model.Get(k).Group == "其他"))
+                    throw new Exception("Unexpected WPF game actions");
+                StartCapture("Crouch");
+                RecordKey("F");
+                if (!captureWarning.Text.Contains("交互") || Model.Changes != 0)
+                    throw new Exception("WPF conflict or premature key edit");
+                EndCapture();
+                if (File.Exists(keyStore.PathName) || keyStore.CanUndo) throw new Exception("WPF cancel wrote a file");
+                StartCapture("Crouch");
+                RecordKey("F9");
+                captureWheel.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                confirmKey.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                if (capturing || !keyStore.CanUndo || Model.Get("Crouch").Summary != "滚轮双向" ||
+                    !Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown" }))
+                    throw new Exception("WPF one-click wheel assignment");
+                WriteKeys(true);
+                if (!Model.Get("Crouch").Keys.SequenceEqual(new[] { "LeftControl" }))
+                    throw new Exception("WPF key backup restore");
+            }
         }
         if (root.RowDefinitions.Count != 2 || root.ColumnDefinitions[0].MinWidth != 86)
             throw new Exception("DawnUI navigation is missing");
@@ -80,13 +101,153 @@ internal static class LauncherTests
             refused = true;
         }
         Verify(refused && File.ReadAllText(file).Contains("New=2"), "external edit protection");
+
+        const string keep = "[/Script/Engine.InputSettings]\n" +
+            "ActionMappings=(ActionName=\"Crouch\",Key=Gamepad_RightThumbstick)\n" +
+            "ActionMappings=(ActionName=\"Crouch\",Key=Vive_Left_Grip_Click)\n" +
+            "ActionMappings=(ActionName=\"DPadUp\",Key=F1)\n" +
+            "ActionMappings=(ActionName=\"ResetVR\",Key=F2)\n" +
+            "ActionMappings=(ActionName=\"CustomAction\",bCtrl=True,Key=F3)\n" +
+            "ActionMappings=(ActionName=\"Interact\",Key=MouseScrollDown)\n" +
+            "; untouched comment\n";
+        File.WriteAllText(file, keep +
+            "ActionMappings=(ActionName=\"Crouch\",Key=MouseWheelAxis)\n" +
+            "ActionMappings=(ActionName=\"Crouch\",Key=RightMouseButton)\n", Encoding.Unicode);
+        original = File.ReadAllBytes(file);
+        store.Reload();
+        var crouch = store.Model.Get("Crouch");
+        Verify(crouch.Summary.Contains("滚轮双向") &&
+            store.Model.Shared(crouch, BindKeys.SingleChoice("MouseWheelAxis")).Contains("交互"), "legacy wheel and conflict");
+        foreach (string hidden in new[] { "ResetVR", "DPadUp", "CustomAction" })
+        {
+            refused = false;
+            try { store.ReplaceBinding(hidden, "F9"); }
+            catch (InvalidOperationException) { refused = true; }
+            Verify(refused && File.ReadAllBytes(file).SequenceEqual(original), "non-keyboard actions stay untouched");
+        }
+        store.ReplaceBinding("Crouch", "MouseWheelAxis");
+        Verify(File.ReadAllText(file).StartsWith(keep) &&
+            store.Model.Get("Crouch").Keys.SequenceEqual(new[] { "MouseScrollUp", "MouseScrollDown" }),
+            "single-action write preserves unrelated keys and removes legacy right click");
+        store.ReplaceBinding("Crouch", "MouseWheelAxis");
+        Verify(File.ReadAllBytes(store.Backup).SequenceEqual(original), "no-op keeps previous backup");
+        store.Undo();
+        Verify(File.ReadAllBytes(file).SequenceEqual(original), "UTF-16 key backup restored byte for byte");
+        File.AppendAllText(file, "; changed by game\n", Encoding.Unicode);
+        refused = false;
+        try { store.ReplaceBinding("Crouch", "F8"); }
+        catch (InvalidOperationException) { refused = true; }
+        Verify(refused && store.Model.Changes == 0 && File.ReadAllText(file).EndsWith("; changed by game\n"),
+            "failed edit cannot leak into the next assignment");
+    }
+
+    private static void MustReject(Action op, string label)
+    {
+        bool refused=false;
+        try { op(); }
+        catch (InvalidOperationException) { refused=true; }
+        Verify(refused,label);
+    }
+
+    private static void TestMenuSettings(string dir)
+    {
+        string root=Directory.CreateDirectory(Path.Combine(dir,"MenuFixture")).FullName;
+        WriteFixture(root,GamePath.Exe);
+        WriteFixture(root,GamePath.Pak);
+        var manager=new Manager(root);
+        string mods=Path.Combine(root,@"Binaries\Win64\ue4ss\Mods");
+        string host=Directory.CreateDirectory(Path.Combine(mods,@"MMSHost\Scripts")).FullName;
+        string guide=Directory.CreateDirectory(Path.Combine(mods,@"ETBGuide\Scripts")).FullName;
+        string main=Path.Combine(host,"main.lua"),companion=Path.Combine(guide,"main.lua");
+        string theme=Path.Combine(host,"MimiTheme.ini"),controls=Path.Combine(guide,"ETBControls.ini");
+        Func<Manager.MenuSettings> load=()=>new Manager.MenuSettings(manager);
+        var defaults=new[]{"F1","M","B"};
+        var shortcuts=new[]{"F6","N","G"};
+        var sizes=new[]{75,150,60};
+        var state=load();
+        MustReject(()=>state.Save(shortcuts,sizes),"no MM installation");
+        File.WriteAllText(main,"-- MMChatWidth");
+        File.WriteAllText(companion,"-- legacy");
+        state=load();
+        Verify(state.HostReady&&!state.GuideReady,"host-only settings");
+        MustReject(()=>state.Save(shortcuts,sizes),"shortcuts require both components");
+        state.Save(new string[0],sizes);
+        Verify(!File.Exists(controls) && load().Sizes.SequenceEqual(sizes),"host-only scale");
+        File.WriteAllText(companion,"-- MMKeys");
+        MustReject(()=>state.Save(new string[0],new[]{100,100,100}),"changed module version");
+        const string legacy="menu=Home\nup=L\ndown=Two\nleft=LeftBracket\nright=RightBracket\npanel=J\nfire=R\nreload=T\ninspect=Z\n";
+        File.WriteAllText(controls,legacy.Replace("\n","\r\n"),new UTF8Encoding(true));
+        var original=File.ReadAllBytes(controls);
+        File.WriteAllText(controls+".bak","older backup");
+        File.WriteAllText(theme,"night\r\nreduced=1\r\n");
+        state=load();
+        Verify(state.GuideReady && state.Keys[9]=="F1" && state.Keys[6]=="R" && state.Keys[7]=="T" &&
+            state.Sizes.SequenceEqual(new[]{100,100,100}),"legacy menu entries and flags");
+        foreach(var blocked in new[]{"F3","Insert","LeftMouseButton","M","R","N","Two","Unknown","F13",null})
+            MustReject(()=>state.Save(new[]{blocked,"N","G"},sizes),"blocked room shortcut");
+        MustReject(()=>state.Save(new[]{"F6","F1","G"},sizes),"room key reserved even if room rebound");
+        MustReject(()=>state.Save(new[]{"F6","N","M"},sizes),"navigation key reserved even if menu rebound");
+        MustReject(()=>state.Save(new[]{"F6","N"},sizes),"incomplete shortcuts");
+        foreach(var bad in new[]{new[]{74,100,100},new[]{136,100,100},new[]{90,151,100},
+            new[]{90,59,100},new[]{90,100,59},new[]{90,100,151},new[]{100},null})
+            MustReject(()=>state.Save(shortcuts,bad),"invalid percentage");
+        Verify(File.ReadAllBytes(controls).SequenceEqual(original),"invalid request leaves file intact");
+        state.Save(new[]{"F1","Home","J"},sizes);
+        Verify(File.ReadAllBytes(controls).SequenceEqual(original) &&
+            File.ReadAllBytes(theme).SequenceEqual(Encoding.UTF8.GetBytes("night\nreduced=1\nmenuScale=75\nchatWidth=150\nchatHeight=60\n")),
+            "scale-only save preserves existing controls, night mode and motion");
+        MustReject(()=>state.Save(shortcuts,sizes),"stale size snapshot");
+        state=load();
+        state.Save(shortcuts,sizes);
+        string expected=legacy.Replace("menu=Home","menu=N").Replace("panel=J","panel=G")+"room=F6\nkeymap=2\n";
+        Verify(File.ReadAllBytes(controls).SequenceEqual(Encoding.UTF8.GetBytes(expected)) &&
+            File.ReadAllText(controls+".bak")=="older backup","canonical LF menu, preserved seven hidden controls and backup");
+        MustReject(()=>state.Save(defaults,sizes),"stale shortcut snapshot");
+        state=load();
+        File.SetAttributes(theme,FileAttributes.ReadOnly);
+        try { MustReject(()=>state.Save(defaults,new[]{135,60,150}),"read-only settings"); }
+        finally { File.SetAttributes(theme,FileAttributes.Normal); }
+        Verify(File.ReadAllText(controls)==expected,"read-only second file stops both edits");
+        bool locked=false;
+        using(File.Open(theme,FileMode.Open,FileAccess.Read,FileShare.Read))
+        {
+            try { state.Save(defaults,new[]{135,60,150}); }
+            catch(IOException) { locked=true; }
+            catch(UnauthorizedAccessException) { locked=true; }
+        }
+        Verify(locked && File.ReadAllText(controls)==expected && load().Sizes.SequenceEqual(sizes)
+            && !Directory.GetFiles(mods,"*.tmp",SearchOption.AllDirectories).Any(),"locked second file rolls first back");
+        File.WriteAllText(main,"-- old script");
+        MustReject(()=>state.Save(defaults,sizes),"downgraded modules");
+        File.WriteAllText(main,"-- MMChatWidth");
+        foreach(string invalid in new[]{legacy.Replace("Two","TWO"),legacy+"unknown=x\n",legacy+"room=M\nkeymap=2\n",
+            legacy+"room=F6\nkeymap=3\n",legacy.Replace("fire=R","fire=Home"),legacy.Replace("reload=T","reload=LeftMouseButton")})
+        {
+            File.WriteAllText(controls,invalid);
+            MustReject(()=>load(),"unrecognized controls");
+            Verify(File.ReadAllText(controls)==invalid,"unknown controls preserved");
+        }
+        File.WriteAllText(controls,legacy+"keymap=2\n");
+        Verify(load().Keys[9]=="F1","pre-room keymap=2");
+        foreach(string invalid in new[]{"day\n","night\nreduced=1\nunknown=1\n","custom\nreduced=0\n",
+            "night\nreduced=1\nmenuScale=200\nchatWidth=100\nchatHeight=100\n"})
+        {
+            File.WriteAllText(theme,invalid);
+            MustReject(()=>load(),"unrecognized theme");
+            Verify(File.ReadAllText(theme)==invalid,"unknown theme preserved");
+        }
     }
 
     private static void TestMods(string dir, bool paired, bool packOnly, bool baseOnly)
     {
-        Verify(Package.Modules.Count == 12 && Package.Files.Count == 88, "backrooms manifest");
+        Verify(Package.Modules.Count == 12 && Package.Files.Count == 206 &&
+            Package.Files.Values.Count(a => a.Retired) == 17, "backrooms manifest");
         Verify(Package.Owners(new[] { "model", "cn" }).Contains("note"), "compatibility dependency");
         Verify(Package.Owners(new[] { "guide" }).Contains("UE4SS"), "loader dependency");
+        foreach (string key in Package.MenuGroup)
+            Verify(Package.Owners(new[] { key }).SetEquals(Package.MenuGroup.Concat(new[] { "UE4SS", "Interpose" })),
+                "menu dependencies " + key);
+        Verify(Package.Owners(new[] { "chat" }).SetEquals(new[] { "chat", "UE4SS", "Interpose" }), "independent chat");
         foreach (
             var name in new[]
             {
@@ -97,10 +258,8 @@ internal static class LauncherTests
                 "FogNotice/Scripts/main.lua",
                 "MMSRestart/Scripts/main.lua",
                 "MMSRestart/enabled.txt",
-                "GaiaRifle/Scripts/confirm.png",
-                "GaiaRifle/Scripts/put.png",
-                "GaiaRifle/Scripts/put2.png",
-                "GaiaRifle/Scripts/take.png",
+                "mods.json",
+                "mods.txt",
                 "MMSHost/Scripts/main.lua",
                 "MMSHost/enabled.txt",
             }
@@ -109,6 +268,17 @@ internal static class LauncherTests
             var key = "Binaries/Win64/ue4ss/Mods/" + name;
             using (var stream = typeof(LauncherTests).Assembly.GetManifestResourceStream(key))
                 Verify(stream != null && Package.Hash(stream) == Package.Files[key].Hash, "4.11 overlay " + name);
+        }
+        using (var art = new ZipArchive(Package.Resource("Mimi.MenuArt"), ZipArchiveMode.Read))
+        {
+            Verify(art.Entries.Count == 119, "menu art and audio worker");
+            foreach (var entry in art.Entries)
+            {
+                var file = Package.Files[entry.FullName];
+                using (var data = entry.Open())
+                    Verify(!file.Retired && file.Size == entry.Length && Package.Hash(data) == file.Hash,
+                        "embedded file " + file.Rel);
+            }
         }
         foreach (var name in new[] { "Mimi.License", "MMSJDY.DawnLicense" })
         {
@@ -135,7 +305,7 @@ internal static class LauncherTests
         if (paired || packOnly || baseOnly)
         {
             Verify(LocalAssets.HasOriginal == paired, "4.11 resource detection");
-            Package.ValidatePayload(Package.Files.Values);
+            Package.ValidatePayload(Package.Files.Values.Where(a => !a.Retired));
             if (baseOnly)
             {
                 refused = false;
@@ -160,6 +330,7 @@ internal static class LauncherTests
             Verify(manager.Preview(new[] { "fov" }).Work.Count == 0, "idempotent install");
             manager.Restore(delegate { });
             Verify(!File.Exists(target) && !manager.Pending, "mod rollback");
+            TestLoaderUpgrade(dir);
         }
         else if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "mmsjdy-mods.pack")))
         {
@@ -190,20 +361,62 @@ internal static class LauncherTests
         Verify(refused && File.ReadAllText(target) == "fixture", "foreign file protected");
     }
 
+    // Exercise the actual prior defaults from the unchanged 4.11 pack.
+    // A matching hash on its own never proves ownership of shared loader files.
+    private static void TestLoaderUpgrade(string dir)
+    {
+        const string mods = "Binaries/Win64/ue4ss/Mods/";
+        string root = Directory.CreateDirectory(Path.Combine(dir, "LoaderUpgrade")).FullName;
+        WriteFixture(root, GamePath.Exe);
+        WriteFixture(root, GamePath.Pak);
+        var manager = new Manager(root);
+        var old = Package.Files.Values.Where(a => (a.Shared && a.Retired) ||
+            a.Rel == mods + "mods.txt" || a.Rel == mods + "mods.json").ToArray();
+        var receipt = new StringBuilder();
+        using (var pack = new ZipArchive(Package.Resource("Files"), ZipArchiveMode.Read))
+        {
+            foreach (var file in old)
+            {
+                var target = GamePath.Inside(root, file.Rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                using (var source = pack.GetEntry(file.Rel).Open())
+                using (var output = File.Open(target, FileMode.CreateNew, FileAccess.Write))
+                    source.CopyTo(output);
+                string hash = Package.Finger(target);
+                Verify(file.Known.Contains(hash), "previous loader hash " + file.Rel);
+                receipt.Append(file.Rel + "\t-\t" + hash + "\r\n");
+            }
+        }
+        Func<Plan> plan = () => manager.Preview(new[] { "chat" });
+        Verify(plan().Removed == 0 && plan().Updated == 0, "preserve unowned loader defaults");
+        var history = Directory.CreateDirectory(Path.Combine(root, ".mmsjdy-mods-backups",
+            "step-0000000000000000001-" + Guid.NewGuid().ToString("N")));
+        Package.WriteFile(Path.Combine(history.FullName, "done"), receipt.ToString());
+        string custom = mods + "Keybinds/Scripts/custom.lua";
+        WriteFixture(root, custom);
+        Verify(plan().Removed == 0 && plan().Updated == 0, "preserve loader with third-party scripts");
+        File.Move(GamePath.Inside(root, custom), Path.Combine(root, "custom.saved"));
+        var changes = plan();
+        Verify(changes.Removed == 9 && changes.Updated == 2, "retire only owned examples and update both loader defaults");
+        manager.Apply(changes, delegate { });
+        Verify(old.Where(a => a.Retired).All(a => !File.Exists(GamePath.Inside(root, a.Rel))) &&
+            plan().Work.Count == 0, "loader migration is idempotent");
+        manager.Restore(delegate { });
+        Verify(old.All(a => a.Known.Contains(Package.Finger(GamePath.Inside(root, a.Rel)))) &&
+            plan().Updated == 2, "rollback revives original loader defaults");
+    }
+
     // Optional deep check. Stream each entry through SHA-256 without installing
     // any plugin or executing any file in the pack.
     private static void TestAllEntries(bool baseOnly)
     {
         using (var input = Studio.PackWindow.Open("Files"))
         using (var zip = new ZipArchive(input, ZipArchiveMode.Read))
+        using (var art = new ZipArchive(Package.Resource("Mimi.MenuArt"), ZipArchiveMode.Read))
         {
             foreach (var asset in Package.Files.Values.Where(a => !a.Retired))
             {
-                using (
-                    var data =
-                        Assembly.GetExecutingAssembly().GetManifestResourceStream(asset.Rel)
-                        ?? zip.GetEntry(asset.Rel).Open()
-                )
+                using (var data = Package.OpenAsset(zip, art, asset))
                     Verify(Package.Hash(data) == asset.Hash, asset.Rel);
             }
         }
@@ -250,6 +463,7 @@ internal static class LauncherTests
         {
             Package.Load();
             TestKeys(root);
+            TestMenuSettings(root);
             TestMods(root, args.Contains("--paired"), args.Contains("--pack-only"), args.Contains("--base-only"));
             if (args.Contains("--all-files"))
                 TestAllEntries(args.Contains("--base-only"));

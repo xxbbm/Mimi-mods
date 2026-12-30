@@ -6,6 +6,7 @@ param(
     [string]$DriverInstaller,
     [switch]$WithoutDriver,
     [string]$ClientPackage,
+    [string]$MenuPackage,
     [string]$WebViewPackage
 )
 
@@ -30,10 +31,27 @@ function Invoke-Compiler([string[]]$Options) {
 
 if ($DriverInstaller) { $DriverInstaller = (Resolve-Path -LiteralPath $DriverInstaller).Path }
 if ($WebViewPackage) { $WebViewPackage = (Resolve-Path -LiteralPath $WebViewPackage).Path }
+if ($MenuPackage) { $MenuPackage = (Resolve-Path -LiteralPath $MenuPackage).Path }
 if ($ClientPackage) { $ClientPackage = (Resolve-Path -LiteralPath $ClientPackage).Path }
 Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Path '.cache','bin' -Force | Out-Null
+    # Art already vetted for this release. Embed its ZIP directly, so no game
+    # data or previous launcher install is needed on a developer's machine.
+    $menuHash = '0775F43D9F36563CD024C5B1934C2C7BBDBF7979E899DAD589BA253A29F26372'
+    if (!$MenuPackage) {
+        $menuName = 'Mimi-menu-art-4.11.2.7.zip'
+        $MenuPackage = Join-Path $PSScriptRoot ".cache\$menuName"
+        if (!(Test-Path -LiteralPath $MenuPackage)) {
+            $url = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.7/$menuName"
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$MenuPackage.tmp" -TimeoutSec 900
+            Verify-File "$MenuPackage.tmp" $menuHash
+            Move-Item -LiteralPath "$MenuPackage.tmp" -Destination $MenuPackage -Force
+        }
+    }
+    Verify-File $MenuPackage $menuHash
+    Verify-File 'resources\backrooms.tsv' 'B361E337BAE9E613B97602FDAEA2C9B2DC07C035894058FE2B415027AAA89CE2'
     if (!$ClientPackage) {
         $ClientPackage = Join-Path $PSScriptRoot '.cache\client.zip'
         if (!(Test-Path -LiteralPath $ClientPackage)) {
@@ -111,15 +129,14 @@ try {
         '/resource:LICENSE,Mimi.License', '/resource:LICENSES\Core-MIT.txt,Mimi.MIT',
         '/resource:resources\overlays\Backrooms.ico,backrooms.ico',
         '/resource:resources\overlays\left4dead2.ico,left4dead2.ico',
-        '/resource:resources\overlays\put.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put.png',
-        '/resource:resources\overlays\put2.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/put2.png',
-        '/resource:resources\overlays\take.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/take.png',
+        "/resource:$MenuPackage,Mimi.MenuArt",
+        '/resource:.cache\travel\mods.txt,Binaries/Win64/ue4ss/Mods/mods.txt',
+        '/resource:.cache\travel\mods.json,Binaries/Win64/ue4ss/Mods/mods.json',
         '/resource:.cache\travel\ETBGuide.lua,Binaries/Win64/ue4ss/Mods/ETBGuide/Scripts/main.lua',
         '/resource:.cache\travel\GaiaRifle.lua,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/main.lua',
         '/resource:.cache\travel\MMSMusic.lua,Binaries/Win64/ue4ss/Mods/B通压了/Scripts/main.lua',
         '/resource:.cache\travel\QuietChat.lua,Binaries/Win64/ue4ss/Mods/QuietChat/Scripts/main.lua',
         '/resource:.cache\travel\FogNotice.lua,Binaries/Win64/ue4ss/Mods/FogNotice/Scripts/main.lua',
-        '/resource:resources\overlays\confirm.png,Binaries/Win64/ue4ss/Mods/GaiaRifle/Scripts/confirm.png',
         '/resource:.cache\travel\MMSHost.lua,Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/main.lua',
         '/resource:.cache\enabled.txt,Binaries/Win64/ue4ss/Mods/MMSHost/enabled.txt'
     )

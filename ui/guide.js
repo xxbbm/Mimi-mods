@@ -24,11 +24,12 @@ function showPreferences(){
     <div class="prefLine"><h3>夜间模式</h3>${toggle(S.look.night,'prefNight','夜间模式')}</div>
     <div class="prefLine"><h3>界面动画</h3>${toggle(S.look.motion,'prefMotion','界面动画')}</div>
     <div class="prefLine"><h3>悬停展开详情</h3>${seg(['快','标准','慢'],preferences.delay,'prefDelay')}</div>
+    ${actions.menuOpen?B('<span>游戏内设置</span><span class="row tight">快捷键与缩放'+I('right',15)+'</span>','menuOpen','prefLine mmEntry','','aria-haspopup="dialog"'):''}
  </div>
  <h3 class="prefSection">新手教程</h3>
  <div class="prefBox">${Object.entries(lessonInfo).map(([id,lesson])=>`<div class="prefGuide"><div><h3>${lesson.title}</h3><p>${lesson.summary}</p></div>${B(lessonState[id]?'重看教程':'查看教程',id==='back'?'reviewGuide':'reviewGuide/'+id,S.page===id?'primary':'secondary')}</div>`).join('')}</div>
  <div class="prefRemoval">${B('导出崩溃记录','exportCrashes','bare exportCrashes')}${B('卸载 Mimi-mods','removeApp','bare removeApp')}</div>
- <div class="prefFoot"><span>Mimi-mods　4.11.2.6</span>${environment.updates?.button()||''}${B('许可与署名','credits','bare')}</div>`;
+ <div class="prefFoot"><span>Mimi-mods　4.11.2.7</span>${environment.updates?.button()||''}${B('许可与署名','credits','bare')}</div>`;
  dialog('设置',body,'',{w:372,layer:'prefsLayer',cls:'preferences'});
 }
 function slidePreference(button,i){

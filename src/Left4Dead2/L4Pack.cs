@@ -234,8 +234,8 @@ internal partial class Studio
             {
                 var entries = zip.Entries.ToDictionary(e => e.FullName.Replace('/', '\\'));
                 foreach (string n in files.Keys)
-                    if (Hash(entries[n].Open()) != files[n])
-                        throw new Exception("内置包校验失败 " + n);
+                    if (!entries.ContainsKey(n) || Hash(entries[n].Open()) != files[n])
+                        throw PackWindow.PackError();
                 string temp = dir + "-" + Guid.NewGuid().ToString("N");
                 Directory.CreateDirectory(temp);
                 var lines = new List<string>();

@@ -1,12 +1,23 @@
+// A rescan of an unchanged installation must keep unsaved choices, including
+// removed items. Changing directories or applying a plan resets the selection.
+function sameInstalled(d,state){
+ return !!d.dir && !!state.dir && d.dir.toLowerCase()===state.dir.toLowerCase()
+  && d.installed.length===state.installed.length && d.installed.every(id=>state.installed.includes(id));
+}
 function setBack(state,keep=false){
  const d=S.back;
+ if(keep&&!state.pending&&!d.pending&&sameInstalled(d,state)){
+  Object.assign(d,state);
+  return
+ }
  const custom=keep&&!d.dir&&String(d.chosen)!==String(d.restore);
  Object.assign(d,state);
- d.restore=d.installed.slice();
- if(keep&&!d.restore.length)d.restore=[0,6,7];
- if(!custom)d.chosen=d.restore.slice()
+ d.restore=withMenuGroup(d.installed);
+ if(keep&&!d.restore.length)d.restore=[0,1,2,11];
+ d.chosen=custom?withMenuGroup([...d.chosen,...d.installed]):d.restore.slice()
 }
 async function locate(p,manual,then){
+ if(S.page===p)deckCtrl?.settle();
  const data=await perform(manual?'选择游戏目录':'重新检测游戏',p+(manual?'Folder':'Scan'),{},{
     line:manual?'请在系统窗口中选择游戏文件夹。':'正在核对游戏目录与模组文件…',
     hint:'只会读取安装状态，不会改动游戏。'
@@ -22,7 +33,7 @@ async function backPlan(remove=false){
  const d=S.back;
  if(!d.dir){pickFolder('back',()=>backPlan(remove));return}
  if(d.pending){rollback();return}
- const target=remove?[]:[...d.chosen];
+ const target=remove?[]:withMenuGroup(d.chosen);
  const plan=await perform('检查模组变更','backPlan',{selected:target},{line:'正在对比现有文件…',hint:'确认后才会写入游戏目录。'});
  if(!plan)return;
  if(!plan.work.length){info('无需更改','<p>'+esc(plan.summary)+'</p>');return}

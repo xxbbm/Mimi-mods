@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -29,6 +30,14 @@ internal partial class Studio
         internal const string Inspect = "3566800973",
             Quick = "3404846348",
             Bot = "3407095274";
+
+        // The bot add-on needs Quick. A failed batch is undone in reverse,
+        // so restoring the main add-on will also precede restoring the bot.
+        internal static IEnumerable<string> RemovalOrder(IEnumerable<string> ids)
+        {
+            return ids.OrderBy(id => id == Bot ? 0 : id == Quick ? 2 : 1);
+        }
+
         const string Addons = @"left4dead2\addons\",
             Receipts = @".mmsjdy-l4mods\";
         static readonly Dictionary<string, string[]> meta = new Dictionary<string, string[]>();
@@ -125,7 +134,7 @@ internal partial class Studio
             {
                 s.Seek(-24, SeekOrigin.End);
                 if (tail.ReadInt64() != payloadStart)
-                    throw new InvalidDataException("工坊分区位置不匹配。");
+                    throw PackWindow.PackError();
                 if (
                     payloadStart < 4096
                     || s.Length + PackWindow.Origin(s) - payloadStart - 24 != offset
@@ -134,7 +143,7 @@ internal partial class Studio
                     || order.Count != 91
                     || files.Count != 110
                 )
-                    throw new InvalidDataException("内置的求生之路 2 模组包不完整，请检查 U 盘文件。");
+                    throw PackWindow.PackError();
             }
         }
 
@@ -412,13 +421,13 @@ internal partial class Studio
                 {
                     left -= count;
                     if (left < 0)
-                        throw new InvalidDataException("模组长度不符。");
+                        throw PackWindow.PackError();
                     output.Write(bytes, 0, count);
                 }
                 output.Flush(true);
             }
             if (left != 0 || Hash(dest) != t[3])
-                throw new InvalidDataException("内置文件校验失败。\n" + n);
+                throw PackWindow.PackError();
         }
 
         internal static void Change(string root, string id, bool install)

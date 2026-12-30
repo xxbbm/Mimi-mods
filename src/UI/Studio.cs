@@ -348,8 +348,8 @@ internal partial class Studio : Window
 
     private string[] tips = new string[12]
     {
-        "M 打开导航与设置",
-        "B 选枪 · 左键射击 · R 换弹 · Y 检视",
+        "默认 M 打开导航与设置",
+        "默认 B 选枪 · 左键射击 · R 换弹 · Y 检视",
         "Enter 输入 · Esc 取消",
         "进游戏自动生效",
         "支持中文翻译",
@@ -359,62 +359,19 @@ internal partial class Studio : Window
         "创建房间时设置人数",
         "最后一名队友倒下时播放",
         "1 秒内按 3 次 ESC 重开当前关卡",
-        "F1 打开面板 · 仅房主可用",
+        "默认 F1 打开面板 · 仅房主可用",
     };
 
     private InputStore keyStore;
 
     private BindAction chosen;
-
-    private System.Windows.Controls.TextBox search;
-
-    private System.Windows.Controls.ComboBox group;
-
-    private System.Windows.Controls.ComboBox device;
-
-    private System.Windows.Controls.ComboBox keyCode;
-
-    private System.Windows.Controls.CheckBox ctrl;
-
-    private System.Windows.Controls.CheckBox alt;
-
-    private System.Windows.Controls.CheckBox shift;
-
-    private StackPanel actionList;
-
-    private ScrollViewer actionsBox;
-
-    private TextBlock keyStatus;
-
-    private TextBlock keyInfo;
-
-    private TextBlock keyName;
-
-    private TextBlock help;
-
-    private TextBlock noResult;
-
-    private TextBlock comboHint;
-
-    private Border captureScreen;
-
-    private Grid keyRoot;
-
-    private WrapPanel shortcuts;
-
-    private WrapPanel currentKeys;
-
-    private System.Windows.Controls.Button recover;
-
-    private System.Windows.Controls.Button saveKeys;
-
-    private System.Windows.Controls.Button preset;
-
+    private string capturedKey;
     private bool capturing;
-
-    private FrameworkElement keyEdit;
-
-    private Dictionary<string, System.Windows.Controls.Button> actionButtons =
+    private TextBlock keyStatus, captureTitle, captureOld, capturePreview, capturePrompt, captureWarning;
+    private Border captureScreen;
+    private System.Windows.Controls.Button recover, confirmKey, captureWheel;
+    private readonly DispatcherTimer escapeHold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+    private readonly Dictionary<string, System.Windows.Controls.Button> actionButtons =
         new Dictionary<string, System.Windows.Controls.Button>();
 
     private string Config
@@ -2193,7 +2150,7 @@ internal partial class Studio : Window
                 module.Title,
                 delegate
                 {
-                    UpdateMod(row);
+                    SetMenuSelection(row);
                     Counter();
                 }
             );
@@ -2202,7 +2159,7 @@ internal partial class Studio : Window
                 delegate
                 {
                     row.toggle.Set(!row.toggle.State, true);
-                    UpdateMod(row);
+                    SetMenuSelection(row);
                     Counter();
                 },
                 "Bare"
@@ -2322,6 +2279,16 @@ internal partial class Studio : Window
         return (from r in mods where r.toggle.State select r.spec.Key).ToArray();
     }
 
+    private void SetMenuSelection(Row row)
+    {
+        if (!Package.MenuGroup.Contains(row.spec.Key)) { UpdateMod(row); return; }
+        foreach (Row r in mods.Where(m => Package.MenuGroup.Contains(m.spec.Key)))
+        {
+            r.toggle.Set(row.toggle.State, true);
+            UpdateMod(r);
+        }
+    }
+
     private void UpdateMod(Row row)
     {
         bool state = row.toggle.State;
@@ -2337,7 +2304,8 @@ internal partial class Studio : Window
     {
         foreach (Row mod in mods)
         {
-            mod.toggle.Set(mode == 1 || (mode == 2 && !mod.toggle.State) || (mode == 3 && mod.installed), true);
+            mod.toggle.Set(mode == 1 || (mode == 2 && !mod.toggle.State) || (mode == 3 && (mod.installed || (Package.MenuGroup.Contains(mod.spec.Key) &&
+                mods.Any(m => Package.MenuGroup.Contains(m.spec.Key) && m.installed)))), true);
             UpdateMod(mod);
         }
         Counter();
@@ -2411,7 +2379,7 @@ internal partial class Studio : Window
         else
         {
             if (scriptUpdate)
-                Say("有联机修复待安装，请点「应用并更新」。", "Accent");
+                Say("有模组文件需要检查，请点「应用并更新」。", "Accent");
             else
                 Say("已安装 " + mods.Count((Row x) => x.installed) + " 项   ·   应用前会列出文件变更");
         }
@@ -2432,16 +2400,26 @@ internal partial class Studio : Window
         Say(msg);
     }
 
-    private void RefreshState()
+    private void RefreshState(string previousScanRoot = null)
     {
-        pending = manager != null && manager.Pending;
-        canRestore = manager != null && manager.CanRestore;
+        bool nextPending = manager != null && manager.Pending;
+        bool nextCanRestore = manager != null && manager.CanRestore;
         HashSet<string> hashSet = ((manager == null) ? new HashSet<string>() : manager.Detected());
+        // Only an unchanged rescan keeps the draft, including an empty selection.
+        // Applying a plan or restoring a backup always refreshes from disk.
+        bool keepSelection = manager != null && !string.IsNullOrEmpty(previousScanRoot)
+            && !pending && !nextPending
+            && string.Equals(previousScanRoot, manager.Root, StringComparison.OrdinalIgnoreCase)
+            && mods.All(row => row.installed == hashSet.Contains(row.spec.Key));
         scriptUpdate = manager != null && manager.NeedsScriptUpdate(hashSet);
+        pending = nextPending;
+        canRestore = nextCanRestore;
         foreach (Row mod in mods)
         {
             mod.installed = hashSet.Contains(mod.spec.Key);
-            mod.toggle.Set(mod.installed);
+            if (!keepSelection)
+                mod.toggle.Set(mod.installed || (Package.MenuGroup.Contains(mod.spec.Key) &&
+                hashSet.Overlaps(Package.MenuGroup)));
             UpdateMod(mod);
         }
         Counter();
@@ -2483,7 +2461,7 @@ internal partial class Studio : Window
             location.Text = manager.Root;
             Tip(location, manager.Root);
             busy = false;
-            RefreshState();
+            RefreshState(old == null ? null : old.Root);
             // Keep choices made while browsing, and never remove detected mods on first connection.
             if (!pending && chosen.Length != 0)
             {
@@ -2648,655 +2626,246 @@ internal partial class Studio : Window
         }
     }
 
-    private static System.Windows.Controls.CheckBox Flag(string label)
-    {
-        System.Windows.Controls.CheckBox checkBox = new System.Windows.Controls.CheckBox();
-        checkBox.Content = label;
-        checkBox.VerticalAlignment = VerticalAlignment.Center;
-        return Pad(checkBox, 0.0, 0.0, 13.0);
-    }
-
-    private static System.Windows.Controls.ComboBox CB(string name)
-    {
-        System.Windows.Controls.ComboBox comboBox = new System.Windows.Controls.ComboBox();
-        comboBox.VerticalContentAlignment = VerticalAlignment.Center;
-        System.Windows.Controls.ComboBox comboBox2 = comboBox;
-        AutomationProperties.SetName(comboBox2, name);
-        return comboBox2;
-    }
-
     private FrameworkElement KeyPage()
     {
-        keyRoot = Rows(1.0, -83.0);
-        Grid grid = GridOf(0.315, -1.0, 0.685);
-        Put(keyRoot, Pad(grid, 21.0, 19.0, 20.0, 5.0));
-        Grid grid2 = Rows(0.0, 0.0, 1.0);
-        Put(grid, Pad(grid2, 0.0, 0.0, 15.0));
-        Put(grid, Box(null, "Line", 0), 1);
-        search = new System.Windows.Controls.TextBox { ToolTip = "输入操作名或按键筛选" };
-        AutomationProperties.SetName(search, "搜索操作");
-        Grid g = GridOf(1.0, 0.0);
-        Put(g, search);
-        Grid.SetColumnSpan(search, 2);
-        TextBlock hint = Pad(T("搜索动作或按键", 13.0, "Dim"), 13.0);
-        hint.IsHitTestVisible = false;
-        Put(g, hint);
-        System.Windows.Controls.Button clear = Btn(
-            "",
-            delegate
-            {
-                search.Clear();
-            },
-            "Bare",
-            "close",
-            "清除搜索",
-            13.0
-        );
-        Put(g, clear, 1);
-        clear.Visibility = Visibility.Collapsed;
-        Put(grid2, g);
-        group = CB("动作分类");
-        group.Items.Add("全部操作");
-        foreach (string item in Model.Actions.Select((BindAction a) => a.Group).Distinct())
+        var page = Rows(-42, 1, -52);
+        page.Margin = new Thickness(19, 0, 19, 4);
+        Put(page, Line(Pad(I("key", 19, "Accent"), 4, 0, 10),
+            T("点击动作，按下键盘或鼠标按键，再点「确认保存」。", 13.5, "Muted")));
+
+        var groups = GridOf(1, -12, 1, -12, 1);
+        Put(groups, KeyColumn("移动", "guide", "Crouch", "Jump", "Sprint", "MoveForward+",
+            "MoveForward-", "MoveRight-", "MoveRight+", "MoveUp+", "MoveUp-"));
+        Put(groups, KeyColumn("动作与物品", "model", "Interact", "LeanLeft", "LeanRight", "Use",
+            "Secondary", "Inventory", "ItemSlot1", "ItemSlot2", "ItemSlot3"), 2);
+        Put(groups, KeyColumn("联机与菜单", "room", "Talk", "Chat", "ChatInteract", "PlayerList",
+            "ShowIDCard", "Settings", "Back", "Confirm", "SkipVideo"), 4);
+        Put(page, groups, 0, 1);
+
+        var foot = GridOf(1, 0);
+        keyStatus = Put(foot, Pad(T("请先退出游戏。保存时会自动备份原键位。", 12.5, "Muted"), 4));
+        Tip(keyStatus, keyStore.PathName);
+        recover = Put(foot, Btn("恢复备份", delegate
         {
-            group.Items.Add(item);
+            if (keyStore.CanUndo && Ask("恢复按键备份？", "将恢复上一次保存前的按键设置。", "恢复"))
+                WriteKeys(true);
+        }, "Bare", "undo"), 1);
+        DawnUI.Button(recover, "bare");
+        Put(page, foot, 0, 2);
+        RefreshKeyRows();
+        CreateKeyCapture();
+        return page;
+    }
+
+    private Border KeyColumn(string title, string icon, params string[] tokens)
+    {
+        var column = Rows(new[] { -43.0, -1.0 }.Concat(Enumerable.Repeat(1.0, tokens.Length)).ToArray());
+        Put(column, Line(Pad(I(icon, 19, "Accent"), 10, 0, 9), T(title, 15, "Txt", true)));
+        Put(column, Pad(Rule(), 10, 0, 10), 0, 1);
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            string token = tokens[i];
+            var row = Btn("", delegate { StartCapture(token); }, "Bare");
+            DawnUI.Button(row, "row");
+            row.MinHeight = 30;
+            row.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
+            row.VerticalAlignment = VerticalAlignment.Stretch;
+            row.VerticalContentAlignment = VerticalAlignment.Center;
+            row.Padding = new Thickness(10, 0, 10, 0);
+            actionButtons.Add(token, row);
+            Put(column, row, 0, i + 2);
         }
-        group.SelectedIndex = 0;
-        Put(grid2, Pad(group, 0.0, 9.0, 0.0, 12.0), 0, 1);
-        actionList = new StackPanel();
-        actionsBox = Scroll(actionList);
-        Put(grid2, actionsBox, 0, 2);
-        keyEdit = new StackPanel();
-        StackPanel stackPanel = (StackPanel)keyEdit;
-        Put(grid, Scroll(Pad(stackPanel, 19.0, 0.0, 6.0, 8.0)), 2);
-        noResult = Put(grid, T("没找到匹配的动作", 15.0, "Dim"), 2);
-        noResult.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-        Grid grid3 = GridOf(1.0, 0.0);
-        keyName = T("", 21.0, "Txt", true);
-        Put(grid3, keyName);
-        Put(
-            grid3,
-            Btn(
-                "恢复此项",
-                delegate
-                {
-                    if (chosen != null)
-                    {
-                        chosen.Set(chosen.Defaults);
-                        ShowKeys();
-                    }
-                },
-                "Bare",
-                "undo"
-            ),
-            1
-        );
-        stackPanel.Children.Add(grid3);
-        help = Note("");
-        stackPanel.Children.Add(Pad(help, 0.0, 6.0, 0.0, 13.0));
-        stackPanel.Children.Add(T("当前按键", 14.0, "Txt", true));
-        currentKeys = new WrapPanel();
-        stackPanel.Children.Add(Pad(currentKeys, 0.0, 10.0, 0.0, 3.0));
-        keyInfo = Note("", 12.5, "Dim");
-        stackPanel.Children.Add(keyInfo);
-        stackPanel.Children.Add(Pad(Rule(), 0.0, 14.0, 0.0, 14.0));
-        Grid grid4 = GridOf(1.0, 0.0);
-        Put(grid4, T("快捷添加", 14.0, "Txt", true));
-        preset = Btn(
-            "滚轮双向 + 右键",
-            delegate
-            {
-                AddBindings("MouseWheelAxis", "RightMouseButton");
-            },
-            "Bare",
-            "plus"
-        );
-        Fore(preset, "Accent");
-        Put(grid4, preset, 1);
-        stackPanel.Children.Add(grid4);
-        shortcuts = new WrapPanel();
-        stackPanel.Children.Add(Pad(shortcuts, 0.0, 8.0, 0.0, 5.0));
-        Grid grid5 = GridOf(0.44, 0.56, 0.0);
-        device = CB("设备或按键分类");
-        keyCode = CB("选择一个按键");
-        foreach (string item2 in BindKeys.All.Select((BindKey k) => k.Category).Distinct())
+        return Box(Pad(column, 9, 4, 9, 9), "Well", 17);
+    }
+
+    private void RefreshKeyRows()
+    {
+        foreach (var pair in actionButtons)
         {
-            device.Items.Add(item2);
+            var action = Model.Get(pair.Key);
+            var row = GridOf(0, 1);
+            Put(row, Pad(T(action.Title, 14), 0, 0, 9));
+            bool bound = action.Keys.Count != 0;
+            var label = T(action.Summary, 13, bound ? "Txt" : "Muted", bound);
+            label.TextAlignment = TextAlignment.Center;
+            var cap = Box(label, bound ? "Raised" : null, 8);
+            cap.Padding = new Thickness(9, 4, 9, 4);
+            cap.MinWidth = 33;
+            cap.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            Put(row, cap, 1);
+            pair.Value.Content = row;
+            Tip(pair.Value, action.Title + "   " + action.Summary);
         }
-        device.SelectedIndex = 0;
-        device.SelectionChanged += delegate
-        {
-            LoadCodes();
-        };
-        Put(grid5, Pad(device, 0.0, 0.0, 6.0));
-        Put(grid5, Pad(keyCode, 0.0, 0.0, 8.0), 1);
-        Put(
-            grid5,
-            Btn(
-                "添加",
-                delegate
-                {
-                    BindKey bindKey = keyCode.SelectedItem as BindKey;
-                    if (bindKey != null)
-                    {
-                        AddBindings(bindKey.Id);
-                    }
-                },
-                "Soft",
-                "plus"
-            ),
-            2
-        );
-        stackPanel.Children.Add(Pad(grid5, 0.0, 6.0, 0.0, 11.0));
-        ctrl = Flag("Ctrl");
-        shift = Flag("Shift");
-        alt = Flag("Alt");
-        comboHint = T("组合键", 12.0, "Dim");
-        stackPanel.Children.Add(Line(ctrl, shift, alt, comboHint));
-        System.Windows.Controls.Button button = Btn(
-            "直接录入",
-            StartCapture,
-            "Soft",
-            "key",
-            "按下要绑定的键，也可点击鼠标或滚动滚轮"
-        );
-        button.Height = 40.0;
-        stackPanel.Children.Add(Pad(button, 0.0, 18.0));
-        Grid g2 = Rows(-1.0, 1.0);
-        Put(g2, Rule());
-        Grid grid6 = GridOf(1.0, 0.0, 0.0, 0.0);
-        keyStatus = T("", 13.0, "Muted");
-        Put(grid6, keyStatus);
-        recover = Btn(
-            "恢复备份",
-            delegate
-            {
-                if (
-                    keyStore.CanUndo
-                    && Ask("恢复按键备份", "将恢复上次保存前的按键文件，并放弃当前未保存的更改。", "恢复")
-                )
-                {
-                    WriteKeys(true);
-                }
-            },
-            "Bare",
-            "undo"
-        );
-        Put(grid6, Pad(recover, 5.0), 1);
-        Put(grid6, Btn("全部恢复默认", ResetKeys, "Bare"), 2);
-        saveKeys = Btn(
-            "保存按键",
-            delegate
-            {
-                WriteKeys(false);
-            },
-            "Primary",
-            "save"
-        );
-        Put(grid6, Pad(saveKeys, 12.0), 3);
-        Put(g2, Pad(grid6, 26.0, 4.0, 28.0, 7.0), 0, 1);
-        Put(keyRoot, g2, 0, 1);
-        search.TextChanged += delegate
-        {
-            clear.Visibility = ((search.Text.Length <= 0) ? Visibility.Collapsed : Visibility.Visible);
-            hint.Visibility = ((search.Text.Length > 0) ? Visibility.Collapsed : Visibility.Visible);
-            Filter(null);
-        };
-        group.SelectionChanged += delegate
-        {
-            Filter(null);
-        };
-        double[] sizes = new double[3];
-        Grid grid7 = Rows(sizes);
-        Put(grid7, T("请按下要绑定的键", 20.0, "Txt", true)).HorizontalAlignment = System
-            .Windows
-            .HorizontalAlignment
-            .Center;
-        Put(grid7, Pad(Note("支持键盘、鼠标按键和滚轮", 14.0), 0.0, 10.0, 0.0, 18.0), 0, 1).HorizontalAlignment =
-            System.Windows.HorizontalAlignment.Center;
-        Put(grid7, Pad(T("按 Esc 取消", 13.0, "Accent", true)), 0, 2).HorizontalAlignment = System
-            .Windows
-            .HorizontalAlignment
-            .Center;
-        Border border = Box(grid7, "Bg", 9, true);
-        border.Padding = new Thickness(40.0, 32.0, 40.0, 32.0);
-        border.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-        border.VerticalAlignment = VerticalAlignment.Center;
-        captureScreen = Box(border, null, 0);
-        captureScreen.Background = BrushOf("B3000000");
+        recover.IsEnabled = keyStore.CanUndo;
+    }
+
+    private void CreateKeyCapture()
+    {
+        var sheet = Rows(0, 0, 0, 0, 0);
+        var top = GridOf(1, 0);
+        captureTitle = Put(top, T("", 18, "Txt", true));
+        var close = Put(top, Btn("", EndCapture, "Bare", "close", "关闭", 15), 1);
+        DawnUI.Button(close, "bare");
+        Put(sheet, top);
+        captureOld = Put(sheet, Pad(Note("", 13), 0, 10, 0, 12), 0, 1);
+        captureOld.MaxHeight = 64;
+        var field = Rows(0, 0, 0);
+        capturePreview = Put(field, T("", 21, "Accent", true));
+        capturePrompt = Put(field, Pad(T("", 14), 0, 11, 0, 8), 0, 1);
+        var hint = Put(field, T("短按 Esc 取消，长按 Esc 绑定", 12, "Dim"), 0, 2);
+        capturePreview.HorizontalAlignment = capturePrompt.HorizontalAlignment =
+            hint.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        var face = Box(field, "Well", 16, true);
+        face.Padding = new Thickness(12, 23, 12, 23);
+        Put(sheet, face, 0, 2);
+        captureWarning = Put(sheet, Pad(Note("", 12.5, "Bad"), 2, 8, 2), 0, 3);
+
+        var buttons = GridOf(0, 1, 0, 0);
+        captureWheel = Put(buttons, Btn("滚轮双向", delegate { RecordKey("MouseWheelAxis"); }));
+        var cancel = Put(buttons, Btn("取消", EndCapture, "Bare"), 2);
+        confirmKey = Put(buttons, Btn("确认保存", delegate { WriteKeys(false); }, "Primary", "tick"), 3);
+        DawnUI.Button(captureWheel, "soft");
+        DawnUI.Button(cancel, "bare");
+        DawnUI.Button(confirmKey, "primary");
+        captureWheel.MinHeight = cancel.MinHeight = confirmKey.MinHeight = 38;
+        cancel.MinWidth = 78;
+        Put(sheet, Pad(buttons, 0, 16), 0, 4);
+
+        var panel = Box(sheet, "Bg", 22, true);
+        panel.Padding = new Thickness(22, 18, 22, 20);
+        panel.Width = 454;
+        panel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        panel.VerticalAlignment = VerticalAlignment.Center;
+        captureScreen = Box(panel, null, 0);
+        captureScreen.Background = BrushOf("63091224");
         captureScreen.Visibility = Visibility.Collapsed;
         captureScreen.Focusable = true;
+        KeyboardNavigation.SetTabNavigation(captureScreen, KeyboardNavigationMode.Cycle);
         Put(root, captureScreen);
         Grid.SetColumnSpan(captureScreen, 2);
-        Filter("Crouch");
-        return keyRoot;
-    }
-
-    private void Filter(string token)
-    {
-        if (token == null && chosen != null)
+        Grid.SetRowSpan(captureScreen, 2);
+        System.Windows.Controls.Panel.SetZIndex(captureScreen, 100);
+        escapeHold.Tick += delegate
         {
-            token = chosen.Token;
-        }
-        string value = search
-            .Text.Trim()
-            .Replace("蹲下", "下蹲")
-            .Replace("左倾", "左探头")
-            .Replace("右倾", "右探头");
-        actionList.Children.Clear();
-        actionButtons.Clear();
-        BindAction bindAction = null;
-        BindAction bindAction2 = null;
-        foreach (BindAction action2 in Model.Actions)
-        {
-            if (
-                (group.SelectedIndex <= 0 || !(action2.Group != (string)group.SelectedItem))
-                && (
-                    action2.Title
-                    + " "
-                    + action2.Id
-                    + " "
-                    + action2.Group
-                    + " "
-                    + action2.Summary
-                    + " "
-                    + string.Join(" ", action2.Keys)
-                ).IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0
-            )
-            {
-                if (bindAction == null)
-                {
-                    bindAction = action2;
-                }
-                if (action2.Token == token)
-                {
-                    bindAction2 = action2;
-                }
-                BindAction action = action2;
-                System.Windows.Controls.Button button = Btn(
-                    "",
-                    delegate
-                    {
-                        ChooseKey(action);
-                    },
-                    "Bare"
-                );
-                button.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-                button.Padding = new Thickness(11.0, 6.0, 9.0, 6.0);
-                button.Margin = new Thickness(0.0, 0.0, 3.0, 3.0);
-                actionList.Children.Add(button);
-                actionButtons.Add(action2.Token, button);
-            }
-        }
-        chosen = null;
-        ChooseKey(bindAction2 ?? bindAction);
-        actionsBox.ScrollToHome();
-        if (bindAction == null)
-        {
-            actionList.Children.Add(Pad(T("无匹配动作", 13.0, "Dim"), 8.0, 8.0));
-        }
-    }
-
-    private void UpdateEntry(BindAction a)
-    {
-        if (a != null && actionButtons.ContainsKey(a.Token))
-        {
-            System.Windows.Controls.Button button = actionButtons[a.Token];
-            double[] sizes = new double[2];
-            Grid grid = Rows(sizes);
-            Grid g = GridOf(1.0, 0.0);
-            Put(g, T(a.Title, 13.5, (a == chosen) ? "Accent" : "Txt", true));
-            Put(g, T(a.Dirty ? "已改" : a.Group, 11.0, a.Dirty ? "Accent" : "Dim"), 1);
-            Put(grid, g);
-            Put(grid, Pad(T(a.Summary, 12.0, "Muted"), 0.0, 3.0), 0, 1);
-            button.Content = grid;
-            if (a == chosen)
-            {
-                Back(button, "Glow");
-            }
-            else
-            {
-                button.Background = System.Windows.Media.Brushes.Transparent;
-            }
-            Tip(button, a.Title + "   " + a.Summary);
-        }
-    }
-
-    private void ChooseKey(BindAction action)
-    {
-        BindAction bindAction = chosen;
-        chosen = action;
-        keyEdit.Visibility = ((chosen == null) ? Visibility.Collapsed : Visibility.Visible);
-        noResult.Visibility = ((chosen != null) ? Visibility.Collapsed : Visibility.Visible);
-        foreach (BindAction action2 in Model.Actions)
-        {
-            if (
-                action2 == bindAction
-                || action2 == action
-                || (actionButtons.ContainsKey(action2.Token) && actionButtons[action2.Token].Content is string)
-            )
-            {
-                UpdateEntry(action2);
-            }
-        }
-        if (action == null)
-        {
-            KeyStatus();
-            return;
-        }
-        keyName.Text = action.Title;
-        bool flag = action.Id == "Crouch";
-        help.Text = (
-            flag
-                ? "滚轮轻蹲，按住右键持续下蹲。添加后保留已有按键。"
-                : (
-                    action.Axis
-                        ? "按住单键持续移动，竖直移动仅在相应场景生效。"
-                        : "可以添加多个按键，点击按键旁的叉号移除。"
-                )
-        );
-        System.Windows.Controls.CheckBox checkBox = ctrl;
-        System.Windows.Controls.CheckBox checkBox2 = alt;
-        bool flag2 = (shift.IsEnabled = !action.Axis);
-        bool isEnabled = (checkBox2.IsEnabled = flag2);
-        checkBox.IsEnabled = isEnabled;
-        System.Windows.Controls.CheckBox checkBox3 = ctrl;
-        System.Windows.Controls.CheckBox checkBox4 = alt;
-        bool? flag5 = (shift.IsChecked = false);
-        bool? isChecked = (checkBox4.IsChecked = flag5);
-        checkBox3.IsChecked = isChecked;
-        comboHint.Text = (action.Axis ? "仅支持单键" : "勾选后再添加组合键");
-        preset.Visibility = ((!flag) ? Visibility.Collapsed : Visibility.Visible);
-        shortcuts.Children.Clear();
-        string[] array = new string[6]
-        {
-            "MouseWheelAxis",
-            "MouseScrollUp",
-            "MouseScrollDown",
-            "RightMouseButton",
-            "ThumbMouseButton",
-            "ThumbMouseButton2",
+            escapeHold.Stop();
+            if (capturing) RecordKey("Escape");
         };
-        foreach (string text in array)
+        base.PreviewKeyUp += delegate(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (!flag || !text.StartsWith("MouseScroll"))
-            {
-                string item = text;
-                System.Windows.Controls.Button button = Btn(
-                    BindKeys.Pretty(item).Replace("鼠标侧键 ", "侧键 "),
-                    delegate
-                    {
-                        AddBindings(item);
-                    }
-                );
-                button.Padding = new Thickness(10.0, 0.0, 10.0, 0.0);
-                shortcuts.Children.Add(Pad(button, 0.0, 0.0, 6.0, 7.0));
-            }
-        }
-        LoadCodes();
-        ShowKeys();
+            if (!capturing || e.Key != Key.Escape) return;
+            e.Handled = true;
+            if (escapeHold.IsEnabled) EndCapture();
+        };
+        base.Deactivated += delegate { escapeHold.Stop(); };
     }
 
-    private void LoadCodes()
+    private void StartCapture(string token)
     {
-        object selectedItem = keyCode.SelectedItem;
-        keyCode.Items.Clear();
-        foreach (BindKey item in BindKeys.All)
-        {
-            if (
-                item.Category == (string)device.SelectedItem
-                && (chosen == null || !(chosen.Id == "Crouch") || !item.Id.StartsWith("MouseScroll"))
-            )
-            {
-                keyCode.Items.Add(item);
-            }
-        }
-        if (selectedItem != null && keyCode.Items.Contains(selectedItem))
-        {
-            keyCode.SelectedItem = selectedItem;
-        }
-        else if (keyCode.Items.Count > 0)
-        {
-            keyCode.SelectedIndex = 0;
-        }
+        if (capturing || busy || active != 1) return;
+        chosen = Model.Get(token);
+        capturing = true;
+        capturedKey = null;
+        captureTitle.Text = chosen.Title;
+        captureOld.Text = "当前按键   " + chosen.Summary;
+        capturePreview.Text = "按下新键";
+        capturePrompt.Text = "也可以点击鼠标、滚动滚轮";
+        captureWarning.Visibility = Visibility.Collapsed;
+        confirmKey.IsEnabled = false;
+        Fore(captureWheel, "Txt");
+        captureScreen.Visibility = Visibility.Visible;
+        captureScreen.Focus();
+        Fade(captureScreen, 0, 1, 140);
     }
 
-    private void ShowKeys()
+    private void EndCapture()
     {
-        if (chosen == null)
+        escapeHold.Stop();
+        capturing = false;
+        captureScreen.Visibility = Visibility.Collapsed;
+        actionButtons[chosen.Token].Focus();
+        chosen = null;
+        capturedKey = null;
+    }
+
+    private void RecordKey(string id)
+    {
+        if (!capturing) return;
+        escapeHold.Stop();
+        capturedKey = id;
+        Fore(captureWheel, id == "MouseWheelAxis" ? "Accent" : "Txt");
+        if (id == null)
         {
+            confirmKey.IsEnabled = false;
+            capturePreview.Text = "按下新键";
+            capturePrompt.Text = "不支持这个键，请换一个。";
+            captureWarning.Visibility = Visibility.Collapsed;
             return;
         }
-        currentKeys.Children.Clear();
-        foreach (string key2 in chosen.Keys)
-        {
-            string key = key2;
-            System.Windows.Controls.Button button = Btn(
-                "",
-                delegate
-                {
-                    chosen.Keys.Remove(key);
-                    ShowKeys();
-                },
-                "Bare",
-                "close",
-                "移除 " + BindKeys.Pretty(key),
-                13.0
-            );
-            button.Padding = new Thickness(7.0, 0.0, 9.0, 0.0);
-            StackPanel child = Line(
-                Pad(T(BindKeys.Pretty(key), 13.0, chosen.Original.Contains(key) ? "Txt" : "Accent", true), 12.0),
-                button
-            );
-            currentKeys.Children.Add(Pad(Box(child, "Well", 6, true), 0.0, 0.0, 7.0, 7.0));
-        }
-        string[] array = Model.Shared(chosen);
-        keyInfo.Text = (
-            (chosen.Keys.Count == 0)
-                ? "当前未绑定键鼠按键。"
-                : (
-                    (
-                        chosen.Id == "Crouch"
-                        && chosen.Keys.Any((string k) => k.StartsWith("MouseScroll"))
-                        && !chosen.Keys.Contains("MouseWheelAxis")
-                    )
-                        ? "检测到旧版单向滚轮，请添加滚轮双向。"
-                        : (
-                            (array.Length > 0)
-                                ? ("和「" + string.Join("、", array) + "」共用按键，可能同时触发。")
-                                : "每个按键可单独使用，手柄和 VR 绑定保持不变。"
-                        )
-                )
-        );
-        Fore(keyInfo, (array.Length > 0) ? "Bad" : "Dim");
-        UpdateEntry(chosen);
-        KeyStatus();
-    }
-
-    private void KeyStatus()
-    {
-        int changes = Model.Changes;
-        saveKeys.IsEnabled = changes > 0;
-        recover.IsEnabled = keyStore.CanUndo;
-        keyStatus.Text = (
-            (changes > 0) ? ("已改 " + changes + " 项，退出游戏后保存") : ("共 " + Model.Actions.Count + " 项操作")
-        );
-        Tip(keyStatus, keyStore.PathName);
-    }
-
-    private void AddBindings(params string[] keys)
-    {
-        if (chosen != null)
-        {
-            string text = (
-                (keys.Length > 1 || chosen.Axis)
-                    ? ""
-                    : (
-                        ((ctrl.IsChecked == true) ? "Ctrl+" : "")
-                        + ((shift.IsChecked == true) ? "Shift+" : "")
-                        + ((alt.IsChecked == true) ? "Alt+" : "")
-                    )
-            );
-            bool flag = false;
-            foreach (string text2 in keys)
-            {
-                flag |= chosen.Add(
-                    text + ((chosen.Id == "Crouch" && text2.StartsWith("MouseScroll")) ? "MouseWheelAxis" : text2)
-                );
-            }
-            System.Windows.Controls.CheckBox checkBox = ctrl;
-            System.Windows.Controls.CheckBox checkBox2 = alt;
-            bool? flag2 = (shift.IsChecked = false);
-            bool? isChecked = (checkBox2.IsChecked = flag2);
-            checkBox.IsChecked = isChecked;
-            ShowKeys();
-            if (!flag)
-            {
-                keyInfo.Text = "已经绑定，无需重复添加。";
-            }
-        }
-    }
-
-    private void ResetKeys()
-    {
-        if (!Ask("恢复游戏默认按键", "将重置所有游戏动作的键鼠绑定，保存后生效。", "恢复默认"))
-        {
-            return;
-        }
-        foreach (
-            BindAction item in Model.Actions.Where(
-                (BindAction v) =>
-                    v.Group != "其他"
-                    || v.Id.StartsWith("DPad", StringComparison.OrdinalIgnoreCase)
-                    || v.Id == "ResetVR"
-            )
-        )
-        {
-            item.Set(item.Defaults);
-        }
-        Filter(null);
+        var next = BindKeys.SingleChoice(id);
+        var conflicts = Model.Shared(chosen, next);
+        bool same = new HashSet<string>(chosen.Keys).SetEquals(next);
+        confirmKey.IsEnabled = !same;
+        capturePreview.Text = BindKeys.Pretty(id);
+        capturePrompt.Text = same ? "已是当前按键。" : "按错了？直接按另一个键即可。";
+        captureWarning.Visibility = !same && conflicts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        captureWarning.Text = "与「" + String.Join("、", conflicts) + "」共用按键，可能同时触发。";
     }
 
     private void WriteKeys(bool undoKeys)
     {
-        if (!undoKeys)
-        {
-            string[] array = (
-                from a in Model.Actions
-                where a.Dirty && a.Keys.Count == 0 && a.Original.Count > 0
-                select a.Title
-            ).ToArray();
-            if (
-                array.Length > 0
-                && !Ask(
-                    "部分操作将没有按键",
-                    "以下操作将失去键鼠绑定，仍然保存吗？\n" + string.Join("、", array),
-                    "保存"
-                )
-            )
-            {
-                return;
-            }
-        }
+        if (!undoKeys && (!capturing || capturedKey == null || !confirmKey.IsEnabled)) return;
         try
         {
-            if (undoKeys)
-            {
-                keyStore.Undo();
-            }
+            if (undoKeys) keyStore.Undo();
             else
             {
-                keyStore.Apply();
+                keyStore.ReplaceBinding(chosen.Token, capturedKey);
+                EndCapture();
             }
-            Filter(null);
-            keyStatus.Text = (undoKeys ? "已恢复" : "已保存") + "，下次启动游戏生效";
+            RefreshKeyRows();
+            keyStatus.Text = undoKeys ? "已恢复按键备份。" : "按键已保存，已备份上次配置。";
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            Alert("按键未保存", ErrorText(e));
-        }
-    }
-
-    private void StartCapture()
-    {
-        capturing = true;
-        captureScreen.Visibility = Visibility.Visible;
-        captureScreen.Focus();
-        Fade(captureScreen, 0.0, 1.0, 140);
-    }
-
-    private void EndCapture(string id = null)
-    {
-        capturing = false;
-        captureScreen.Visibility = Visibility.Collapsed;
-        if (id != null)
-        {
-            AddBindings(id);
+            if (capturing) EndCapture();
+            Alert("按键未保存", ErrorText(ex));
+            try { keyStore.Reload(); RefreshKeyRows(); }
+            catch (Exception readError) { keyStatus.Text = ErrorText(readError); }
         }
     }
 
     private void KeyPress(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        Key key = ((e.Key == Key.System) ? e.SystemKey : e.Key);
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (capturing)
         {
             e.Handled = true;
-            if (key == Key.Escape || (key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt))
-            {
-                EndCapture();
-                return;
-            }
-            string text = BindKeys.FromCode((Keys)KeyInterop.VirtualKeyFromKey(key), 0L);
-            if (text != null)
-            {
-                EndCapture(text);
-            }
+            if (e.IsRepeat) return;
+            if (key == Key.Escape) escapeHold.Start();
+            else if (key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt) EndCapture();
+            else RecordKey(BindKeys.FromCode((Keys)KeyInterop.VirtualKeyFromKey(key), 0L));
         }
         else if (preview && key == Key.Escape)
         {
             PreviewArt(false);
             e.Handled = true;
         }
-        else if (!preview && !busy && Keyboard.Modifiers == ModifierKeys.Control)
+        else if (!preview && !busy && Keyboard.Modifiers == ModifierKeys.Control &&
+                 key == Key.A && active == 0 && !pending)
         {
-            if (key == Key.S && active == 1 && Model.Changes > 0)
-            {
-                WriteKeys(false);
-                e.Handled = true;
-            }
-            if (key == Key.F && active == 1)
-            {
-                search.Focus();
-                search.SelectAll();
-                e.Handled = true;
-            }
-            if (key == Key.A && active == 0 && !pending)
-            {
-                SelectMods(1);
-                e.Handled = true;
-            }
+            SelectMods(1);
+            e.Handled = true;
         }
     }
 
     private void MousePress(object sender, MouseButtonEventArgs e)
     {
-        if (capturing)
-        {
-            e.Handled = true;
-            string[] array = new string[5]
-            {
-                "LeftMouseButton",
-                "MiddleMouseButton",
-                "RightMouseButton",
-                "ThumbMouseButton",
-                "ThumbMouseButton2",
-            };
-            int changedButton = (int)e.ChangedButton;
-            if (changedButton < array.Length)
-            {
-                EndCapture(array[changedButton]);
-            }
-        }
+        if (!capturing || (e.ChangedButton == MouseButton.Left && InsideButton(e.OriginalSource))) return;
+        e.Handled = true;
+        string[] keys = { "LeftMouseButton", "MiddleMouseButton", "RightMouseButton",
+            "ThumbMouseButton", "ThumbMouseButton2" };
+        int n = (int)e.ChangedButton;
+        if (n >= 0 && n < keys.Length) RecordKey(keys[n]);
     }
 
     private void WheelPressed(object sender, MouseWheelEventArgs e)
@@ -3304,7 +2873,7 @@ internal partial class Studio : Window
         if (capturing && e.Delta != 0)
         {
             e.Handled = true;
-            EndCapture((e.Delta > 0) ? "MouseScrollUp" : "MouseScrollDown");
+            RecordKey(e.Delta > 0 ? "MouseScrollUp" : "MouseScrollDown");
         }
     }
 

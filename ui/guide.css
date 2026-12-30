@@ -88,3 +88,30 @@ html[lang=en] nav button{font-size:10.5px;letter-spacing:-.15px}
 .updatePair .nextVersion{text-align:right}
 .updatePair .fromVersion b{color:var(--muted)}
 .updateFile{margin:9px 0 3px;overflow-wrap:anywhere;color:var(--active);font-weight:600}
+
+.preferences:has(.mmEntry) .removeApp{margin-right:-5px}
+.preferences:has(.mmEntry) .prefFoot .bare{margin-right:-5px}
+.preferences:has(.mmEntry) .prefLine{min-height:42px}
+.preferences:has(.mmEntry) .prefGuide{min-height:55px;padding:7px 0}
+.preferences:has(.mmEntry) .prefLang{padding:9px 0}
+.prefLine.mmEntry{width:100%;font-size:13.5px;font-weight:580}
+.mmEntry .row{font-size:12.5px;font-weight:500;color:var(--active)}
+.mmEntry:hover{color:var(--active)}
+.mmEntry:hover svg{transform:translateX(2px)}
+.mmHeading{font-size:13px;font-weight:600;color:var(--muted);margin:0 2px 8px}
+.mmKeys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.mmKey{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 7px 14px;border-radius:16px;background:var(--card);font-size:13.5px;font-weight:550;box-shadow:inset 0 0 0 1px var(--thin)}
+.mmKey kbd{font-family:inherit;font-size:17px;font-weight:600;line-height:30px;min-width:42px;padding:0 11px;border-radius:10px;background:var(--soft);box-shadow:0 2px 0 var(--line)}
+.mmKey:hover,.mmKey[aria-pressed=true]{color:var(--active);background:var(--selected);box-shadow:inset 0 0 0 1px var(--edge)}
+.mmKey[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.mmKey[aria-pressed=true] kbd,.mmKey.edited kbd{background:var(--solid);color:var(--onSolid)}
+.mmKey[aria-pressed=true] kbd{font-size:13px}
+.mmHint{margin:9px 2px 0;text-align:center;min-height:20px}
+.mmSize{margin:13px 0 7px}
+.mmSize h3{margin:0 2px}
+.mmSize .bare{padding:3px 4px;color:var(--active)}
+.mmRange{display:grid;grid-template-columns:97px 1fr 48px;gap:15px;align-items:center;min-height:48px;font-weight:550}
+.mmRange+.mmRange{border-top:1px solid var(--line)}
+.mmRange input[type=range]{height:26px;background-size:100% 4px;background-repeat:no-repeat;background-position:center}
+.mmRange output{text-align:right;font-size:13px;color:var(--active);font-variant-numeric:tabular-nums}
+.mmSettings .actions .note{max-width:225px}

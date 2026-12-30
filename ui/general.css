@@ -5,7 +5,7 @@ body.dim{background:#0f1014;color:#eef1f8}
 button,input,select,textarea{font:inherit;color:inherit;margin:0;min-width:0}
 button{appearance:none;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:disabled,input:disabled,select:disabled{cursor:default;opacity:.43}
-button:not(:disabled):active:not(.tile,.device,.brand,.keycap){scale:.966}
+button:not(:disabled):active:not(.tile,.device,.brand){scale:.966}
 button,select,a{-webkit-user-select:none;user-select:none}
 button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent,#3565e5);outline-offset:2px}
 button:focus:not(:focus-visible){outline:0}

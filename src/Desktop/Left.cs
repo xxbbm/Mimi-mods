@@ -25,6 +25,7 @@ internal partial class Studio
             public bool patch { get; set; }
             public bool restorePatch { get; set; }
             public bool pack { get; set; }
+            public string packIssue { get; set; }
             public int star { get; set; }
             public int menu { get; set; }
             public int[] defaults { get; set; }
@@ -62,8 +63,9 @@ internal partial class Studio
                 if (st.missing) missing.Add("star");
             }
             if (!String.IsNullOrEmpty(st.problem)) issues["star"]=st.problem;
+            var optionalState = PackWindow.InspectOptional();
             return new LeftSnapshot {
-                dir=root, installed=items.ToArray(), damaged=missing.ToArray(), warnings=issues, pack=OptionalPresent(),
+                dir=root, installed=items.ToArray(), damaged=missing.ToArray(), warnings=issues, pack=optionalState.pack, packIssue=optionalState.packIssue,
                 supported=L4Pack.Supported(root), patch=diff.Count==0, restorePatch=L4Pack.CanRestore(root),
                 star=st.version>0 ? st.version-1 : 0, menu=version>0 ? version-1 : 1,
                 defaults=L4Batch.Defaults(state,st.version,version), differences=diff

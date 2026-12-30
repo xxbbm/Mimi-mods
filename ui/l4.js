@@ -21,12 +21,20 @@ function l4List(){
  <div class="sheet libBody">${search('搜索模组或工坊编号','modSearch',d.query)}
  <div class="libraryTabs">${categories.map(([id,t])=>B(`<span>${t}</span><small>${id==='patch'?(d.patch?'已安装':''):l4Set(id).length}</small>`,'lcat/'+id,'catTab','',`aria-pressed="${d.cat===id}"`)).join('')}</div></div>`
 }
+function packHint(d){
+ return d.packIssue==='unreadable'?'资源包无法读取':d.packIssue?'资源包损坏':d.pack?'已找到资源包':'可选资源包 2.77 GB'
+}
+function packAdvice(d){
+ if(d.packIssue==='unreadable')return '<p>资源包暂时无法读取。请检查文件权限，关闭占用该文件的程序，再重新检查。</p>';
+ return '<p>请将以下资源包移出启动器所在文件夹，再回到本程序点击「下载模组包」。</p><p class="diskText mt8">'+esc(d.packIssue)+'</p>'
+}
 function l4Footer(pickCount=S.left.chosen.length){
  const d=S.left,changes=d.chosen.filter(id=>!d.installed.includes(id)||variants[id]&&d.versions[id]!==d.live[id]).length+d.installed.filter(id=>!d.chosen.includes(id)).length;
  const needsRepair=d.damaged?.some(id=>d.chosen.includes(id));
- const main=!d.pack?[(d.download?'继续下载':'下载模组包'),'l4download','download']:(changes||needsRepair)?['应用选择','l4Apply','check']:['一键安装推荐模组','recommend',''];
+ const removeOnly=changes&&!needsRepair&&d.chosen.every(id=>d.installed.includes(id)&&(!variants[id]||d.versions[id]===d.live[id]));
+ const main=!d.pack&&!removeOnly?[(d.packIssue?'检查资源包':d.download?'继续下载':'下载模组包'),'l4download','download']:(changes||needsRepair)?['应用选择','l4Apply','check']:['一键安装推荐模组','recommend',''];
  const hnt=d.cat==='patch'?'补丁适配游戏版本 2.2.4.3。':d.cat==='saved'?'点已安装的模组取消选择，应用后移出。':'悬停看说明，右键打开详情和版本选项。';
- pick('#gamefoot').innerHTML=`<div class="hint">${d.pack?'资源包已就绪':'可选资源包 2.77 GB'}　·　${hnt}</div>
+ pick('#gamefoot').innerHTML=`<div class="hint">${packHint(d)}　·　${hnt}</div>
  <div class="buttons">${B('校验文件','lcheck','bare','refresh')}${B('还原纯净游戏','clean','bare','undo')}${B('推荐方案','recommend','bare')}${B('已选 '+pickCount+' 项','lcat/wanted','bare '+(d.cat==='wanted'?'picked':''))}${d.before?B('撤销上次','lundo','bare'):''}</div>
  ${B(main[0],main[1],'primary big primaryAction',main[2])}`;
 }

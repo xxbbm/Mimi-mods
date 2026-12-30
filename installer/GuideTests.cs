@@ -20,6 +20,9 @@ internal sealed partial class Setup
     {
         var setup=new Setup(profile,Path.Combine(profile,"setup-test.txt"));
         var w=setup.window;
+        string version=typeof(Setup).Assembly.GetName().Version.ToString();
+        Verify(setup.Find<TextBlock>("ReleaseTag").Text=="v"+version,"installer version label");
+        Verify(setup.Find<TextBlock>("SettingsRelease").Text=="Mimi-mods   "+version,"settings version label");
         w.ShowInTaskbar=false;w.ShowActivated=false;
         w.WindowStartupLocation=WindowStartupLocation.Manual;
         w.Left=SystemParameters.VirtualScreenLeft-w.Width-28;w.Top=SystemParameters.VirtualScreenTop;

@@ -35,6 +35,13 @@ static DWORD WINAPI fakeProgress(void *ctx){
     return 0;
 }
 int wmain(void){
+    if(!isPackageCheck(L"Setup.exe --check-package") ||
+       !isPackageCheck(L"\"D:\\Mimi mods\\Setup.exe\" --check-package  \t") ||
+       !isPackageCheck(L"Setup.exe \"--check-package\"") ||
+       isPackageCheck(L"Setup.exe") ||
+       isPackageCheck(L"Setup.exe --check-package-bad") ||
+       isPackageCheck(L"Setup.exe --check-package extra"))return 8;
+    puts("PASS native package check with spaces, quoting, and strict argument validation");
     selectLanguage();
     INITCOMMONCONTROLSEX controls={sizeof controls,ICC_STANDARD_CLASSES|ICC_PROGRESS_CLASS};
     InitCommonControlsEx(&controls);

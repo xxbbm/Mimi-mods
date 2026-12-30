@@ -102,7 +102,7 @@ internal static class RemovalTests
         foreach(string f in extra)Put(f,"extra:"+f);
         string receipt=Put(Join(p.Folder,".mimi-package"),"Mimi.Offline/1\n"+String.Join("\n",extra.Select(OwnedFiles.Hash))+"\n");
         Put(extra[1],"my text");
-        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.6.exe"),"owned setup");
+        string setup=Put(Join(p.Folder,"Mimi-mods-Setup-4.11.2.7.exe"),"owned setup");
         Put(setup+".mimi",OwnedFiles.Hash(setup));
         string part=Join(p.Folder,Packs+".downloading");
         using(var f=File.Open(part,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -259,6 +259,21 @@ internal static class RemovalTests
         Studio.L4Pack.Install(left,Studio.L4Pack.Differences(left));
         Studio.L4Mods.Change(left,Studio.L4Mods.Quick,true);
         Studio.L4Mods.Change(left,Studio.L4Mods.Bot,true);
+        var rescue = new HashSet<string>{Studio.L4Mods.Quick, Studio.L4Mods.Bot};
+        var none = new HashSet<string>();
+        Blocked(()=>Studio.L4Batch.Run(left,null,false,null,
+            new HashSet<string>{Studio.L4Mods.Bot},new HashSet<string>{Studio.L4Mods.Quick}),
+            "keep the rescue add-on while its bot is installed");
+        Check(rescue.All(id=>new Studio.L4Mods(left).Status(id,false,true)[0]=="1"),
+            "refused main-only removal retained both rescue modules");
+        Studio.L4Batch.Run(left,null,false,null,none,rescue);
+        var removedRescue = new Studio.L4Mods(left);
+        Check(removedRescue.Status(Studio.L4Mods.Quick,false,true)[0]=="0"
+            && removedRescue.Status(Studio.L4Mods.Bot,false,true)[0]=="4",
+            "batch removal uninstalled both rescue modules and blocked the standalone bot");
+        Studio.L4Batch.Run(left,null,false,null,rescue,none);
+        Check(rescue.All(id=>new Studio.L4Mods(left).Status(id,false,true)[0]=="1"),
+            "batch reinstall restored the rescue pair");
         Studio.L4Star.Change(left,1);
         Studio.L4Menu.Change(left,2);
         Studio.L4Order.Sync(left,new List<string>(),new HashSet<string>());

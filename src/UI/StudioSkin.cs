@@ -339,7 +339,6 @@ internal partial class Studio
         readonly Border activeTab;
         int chosen,
             old = -1;
-        bool keysReady;
         Button replay;
         internal int direction = 1;
 
@@ -631,11 +630,6 @@ internal partial class Studio
             if (self == null)
                 return;
             int n = window.active;
-            if (n == 1 && !self.keysReady)
-            {
-                self.Keyboard();
-                self.keysReady = true;
-            }
             if (self.old != n)
             {
                 self.direction = Order(n) > Order(self.old) ? 1 : -1;
@@ -673,38 +667,6 @@ internal partial class Studio
             slash.RenderTransformOrigin = new Point(.5, .5);
             slash.RenderTransform = new SkewTransform(-16, 0);
             grid.Children.Add(slash);
-        }
-
-        void Keyboard()
-        {
-            var edit = w.keyEdit as StackPanel;
-            if (edit == null)
-                return;
-            Heading(w.keyName);
-            Curve.HoverButton(w.saveKeys);
-            w.keyRoot.RowDefinitions[1].Height = new GridLength(65);
-            foreach (UIElement item in edit.Children)
-            {
-                var btn = item as Button;
-                if (btn != null)
-                {
-                    Curve.HoverButton(btn);
-                    Studio.Fore(btn, "Accent");
-                    btn.SetResourceReference(Control.BackgroundProperty, "Glow");
-                    btn.SetResourceReference(Control.BorderBrushProperty, "Line");
-                }
-            }
-            var actions = (StackPanel)w.actionsBox.Content;
-            actions.AddHandler(Button.ClickEvent, new RoutedEventHandler(KeyChanged), true);
-        }
-
-        void KeyChanged(object sender, RoutedEventArgs e)
-        {
-            if (Curve.Enabled())
-            {
-                Curve.Move(w.keyEdit, 15, 5, 0, 270);
-                Curve.Fade(w.keyEdit, .58, 1, 170);
-            }
         }
 
         void PaletteWave()

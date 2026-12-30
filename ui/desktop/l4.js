@@ -1,4 +1,8 @@
 function setLeft(state,keep=false){
+ if(keep && sameInstalled(S.left,state) && S.left.live?.star===state.star && S.left.live?.menu===state.menu){
+  Object.assign(S.left,state);
+  return
+ }
  const d=S.left,chosen=keep&&!d.dir&&d.chosen.length?d.chosen:[],current=keep&&!d.dir?d.versions:{};
  Object.assign(d,state,{chosen:[...new Set([...state.installed,...chosen])],live:{star:state.star,menu:state.menu},before:null});
  d.versions={...d.live};
@@ -6,10 +10,21 @@ function setLeft(state,keep=false){
 }
 function l4Download(then){
  const d=S.left;if(d.pack){then?.();return}
+ if(d.packIssue){
+  confirmBox(packHint(d),packAdvice(d),'重新检查',async()=>{
+   const state=await perform(null,'leftPackStatus');
+   if(!state)return;
+   Object.assign(d,state);renderHere('left');
+   if(d.packIssue){info(packHint(d),packAdvice(d));return}
+   if(d.pack){then?.();return}
+   d.download=0;l4Download(then)
+  });
+  return
+ }
  const act=async()=>{
   const ready=await perform('下载求生之路 2 模组包','leftDownload',{},{pause:true,line:'正在检查已有文件…',hint:'自动换线路，已校验的文件会保留。'});
-  if(ready===true){d.pack=true;d.download=0;renderHere('left');toast('资源包已就绪，可以选择模组。');then?.()}
-  else if(ready===false)toast('未找到完整的模组包，请重新打开启动器。',true)
+  if(ready===true){d.pack=true;d.packIssue=null;d.download=0;renderHere('left');toast('资源包已验证，可以选择模组。');then?.()}
+  else if(ready===false)toast('请在本程序重新检查资源包。',true)
  };
  if(d.download>0){act();return}
  confirmBox('下载求生之路 2 模组包？',`<div class="card row"><i class="leftPic gameMini"></i><div><b>求生之路 2　·　2.77 GB</b><p class="note">含 93 项可选内容，支持暂停和继续。</p></div></div><p class="mt">保存在启动器所在文件夹。自动选择较快的下载线路，断线后可续传。下载完成后会校验文件。下载不会改动游戏。</p>`,'开始下载',act)

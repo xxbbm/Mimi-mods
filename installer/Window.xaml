@@ -95,7 +95,7 @@
             </Button>
             <TextBlock FontFamily="Segoe UI" FontWeight="Bold" FontSize="17" Text="Mimi-mods" Margin="9,0,9,1" VerticalAlignment="Center"/>
             <Border Background="{DynamicResource Pill}" CornerRadius="9" Padding="7,2" VerticalAlignment="Center">
-              <TextBlock FontFamily="Segoe UI" FontSize="12" Text="v4.11.2.4" Foreground="{DynamicResource Muted}"/>
+              <TextBlock FontFamily="Segoe UI" FontSize="12" Name="ReleaseTag" Foreground="{DynamicResource Muted}"/>
             </Border>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -236,7 +236,7 @@
           <StackPanel Orientation="Horizontal">
             <Path Name="Glyph" Data="M9,0 V12 M4,7 L9,12 L14,7 M1,12 V16 Q1,18 3,18 H15 Q17,18 17,16 V12" Stroke="{DynamicResource PrimaryText}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,11,0"/>
             <TextBlock Name="Action" Text="开始安装" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
-            <TextBlock Name="Total" FontFamily="Segoe UI" Text="348 MB" FontSize="14" Foreground="{DynamicResource Secondary}" Margin="13,1,0,0" VerticalAlignment="Center"/>
+            <TextBlock Name="Total" FontFamily="Segoe UI" Text="" FontSize="14" Foreground="{DynamicResource Secondary}" Margin="13,1,0,0" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
         <Button Name="Terms" Content="仅供非商业使用   ·   许可与署名" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,0,4"/>
@@ -326,7 +326,7 @@
               </Grid>
             </Border>
             <Grid Margin="6,8,0,0">
-              <TextBlock Text="Mimi-mods   4.11.2.4" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+              <TextBlock Name="SettingsRelease" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
               <Button Name="PrefsCredits" FontSize="12.5" Content="许可与署名" HorizontalAlignment="Right" Padding="7,6"/>
             </Grid>
           </StackPanel>

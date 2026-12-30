@@ -25,7 +25,7 @@ function detect(p,path,then){
 }
 function backPlan(remove=false){
  const d=S.back;if(!d.dir){pickFolder('back',()=>backPlan(remove));return}
- const target=remove?[]:[...d.chosen],add=target.filter(i=>!d.installed.includes(i)),del=d.installed.filter(i=>!target.includes(i)),
+ const target=remove?[]:withMenuGroup(d.chosen),add=target.filter(i=>!d.installed.includes(i)),del=d.installed.filter(i=>!target.includes(i)),
  keep=target.filter(i=>d.installed.includes(i));
  if(!add.length&&!del.length){info('无需更改','<p>所有已选模组都已安装，当前文件版本一致。</p>');return}
  const list=(arr,name,cls)=>arr.length?`<div class="card mt8"><h4 class="${cls}">${name} ${arr.length} 项</h4><div class="row wrap tight mt8">${arr.map(i=>'<span class="chip">'+BASEMODS[i][0]+'</span>').join('')}</div></div>`:'';

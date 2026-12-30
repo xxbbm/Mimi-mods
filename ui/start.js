@@ -4,7 +4,7 @@ function handleButton(e){
  if(ring.dir&&key!=='night')settleTheme();
  if(btn.matches('.primary,.secondary,.btn,.redBtn,.quiet,.linkBtn,.bare,.pill'))glow(btn,e);
  const segmented=btn.closest('.seg'),prior=segmented?.style.getPropertyValue('--i');
- const previousTarget=btn.closest('.kRow,.preset,.catTab,.bindcell,.keycap,.key,.choice,.fanBtn,.pathOption,.chip');
+ const previousTarget=btn.closest('.kRow,.preset,.catTab,.bindcell,.key,.choice,.fanBtn,.pathOption,.chip');
  const src=previousTarget?previousTarget.getBoundingClientRect():null;
  const tag=previousTarget?.classList[0];
  cmd(key,btn,e);
@@ -28,8 +28,12 @@ function down(e){
  if(tutorial&&topDialog()?.el===tutorial.el&&(e.key==='Escape'||(e.repeat&&['Enter',' '].includes(e.key)))){e.preventDefault();return}
  const key=e.key,top=topDialog(),field=e.target.matches?.('input,select,textarea');
  if(key==='F12'&&(S.macro.active||S.page==='macro')){e.preventDefault();panic();return}
+ if(top?.gameKey){
+  e.preventDefault();if(!e.repeat)top.gameKey(e);return
+ }
  if(key==='Escape'){
   e.preventDefault();
+  if(e.repeat&&(S.page==='keys'||top?.mmKey))return;
   if(ring.dir)settleTheme();
   if(top){if(top.options.layer==='restScreen')run('wake');else closeDialog()}
   else if(S.page==='macro'&&stepTimer)stopMacroPreview();

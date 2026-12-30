@@ -44,7 +44,7 @@ function renderGame(p){
   d.chosen=[...chosen];const add=[...shown].filter(i=>!d.installed.includes(i)),del=d.installed.filter(i=>!shown.has(i));
   pick('#count').textContent='已选 '+shown.size+' / 12';
   pick('#summary').textContent='已安装 '+d.installed.length+' 项'+(add.length?'　·　待安装 '+add.length+' 项':'')+(del.length?'　·　待移出 '+del.length+' 项':'');
-  const unchanged=d.scriptUpdate?'有联机修复待安装，请点「应用并更新」。':'勾选未变。可点「应用并更新」核对文件。';
+  const unchanged=d.scriptUpdate?'有模组文件需要检查，请点「应用并更新」。':'勾选未变。可点「应用并更新」核对文件。';
   const text=d.pending?'上次安装中断，请先恢复上一步。':!d.dir?'请选择《逃离后室》的安装文件夹或 Steam 游戏库。':(add.length||del.length)?`待安装 ${add.length} 项　·　待移出 ${del.length} 项${shown.has(5)&&shown.has(6)?'　·　包含第 7 张便条兼容补丁':''}`:unchanged;
   pick('#gamefoot').innerHTML=`<div class="hint">${text}</div><div class="buttons">${B('恢复上一步','rollback','quiet','undo',dis(!d.undo))}${B('卸载模组','backRemove','quiet','trash',dis(!d.installed.length))}</div>${B(d.pending?'恢复文件':d.dir?'应用并更新':'选择游戏目录',d.pending?'rollback':d.dir?'backApply':'folder','primary big primaryAction',d.dir?'check':'folder')}`;
  }});

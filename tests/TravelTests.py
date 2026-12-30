@@ -202,7 +202,9 @@ Key={ESCAPE=27}
 function RegisterKeyBind(key,f) keys[key]=f end
 local function stepGame(dt)
  tick(dt)
- event["/Game/Game/BPCharacter_Demo.BPCharacter_Demo_C:ReceiveTick"]()
+ -- QuietChat runs a game-thread timer. FogNotice still receives a pawn tick.
+ local pawnTick=event["/Game/Game/BPCharacter_Demo.BPCharacter_Demo_C:ReceiveTick"]
+ if pawnTick then pawnTick() end
 end
 '''
 run(mock+callbacks+module('MMSRestart')+r'''

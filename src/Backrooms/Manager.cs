@@ -70,6 +70,7 @@ internal sealed partial class Manager
                         v.Owner == mod.Key
                         && !v.Retired
                         && !v.Rel.EndsWith("/enabled.txt")
+                        && !v.Rel.StartsWith("Binaries/Win64/ue4ss/Mods/MMSHost/Scripts/Mimi/", StringComparison.OrdinalIgnoreCase)
                         && File.Exists(Target(v))
                         && v.Known.Contains(Package.Finger(Target(v)))
                 )
@@ -81,26 +82,33 @@ internal sealed partial class Manager
         return hashSet;
     }
 
-    // Detection by marker alone does not mean that the game has this
-    // launcher's Lua fixes. Read only small scripts here. Preview still
-    // checks every file again and refuses to overwrite unknown edits.
+    // Keep partial installations selectable so they can be repaired or removed.
+    // Check the presence of required assets here, including the loader, enable
+    // flags and joint patches. Preview hashes every payload before any write.
     internal bool NeedsScriptUpdate(HashSet<string> installed)
     {
+        if (installed.Count == 0) return false;
+        var owners = Package.Owners(installed);
         foreach (Asset part in Package.Files.Values)
         {
-            if (part.Shared || part.Retired || !installed.Contains(part.Owner)
-                || !part.Rel.EndsWith("/Scripts/main.lua", StringComparison.OrdinalIgnoreCase))
-                continue;
+            if (part.Retired || !owners.Contains(part.Owner)) continue;
             try
             {
                 string path = Target(part);
-                if (!File.Exists(path)) return true;
+                if (!File.Exists(path))
+                {
+                    if (part.Rel == ControlSignature && !TestedGame()) continue;
+                    return true;
+                }
+                if (part.Shared || !(part.Rel.EndsWith("/Scripts/main.lua", StringComparison.OrdinalIgnoreCase) ||
+                                     part.Rel.EndsWith("/Scripts/ETBLastAudio.dll", StringComparison.OrdinalIgnoreCase)))
+                    continue;
                 if (new FileInfo(path).Length > 2 * 1024 * 1024) continue;
                 string hash = Package.Finger(path);
                 if (hash != part.Hash && part.Known.Contains(hash)) return true;
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException) { return true; }
+            catch (UnauthorizedAccessException) { return true; }
         }
         return false;
     }
@@ -178,21 +186,49 @@ internal sealed partial class Manager
         return hashSet;
     }
 
-    private bool OtherMods()
+    // 4.11.2.6 installed six UE4SS example folders. Only an untouched,
+    // journalled copy is ours. Extra entries, links and user edits mean the
+    // loader and its configuration must stay in place for the other mod.
+    private bool OwnedExample(string folder, HashSet<string> owned)
+    {
+        string prefix = "Binaries/Win64/ue4ss/Mods/" + Path.GetFileName(folder) + "/Scripts/";
+        if (!Package.Files.Values.Any(a => a.Shared && a.Retired &&
+                a.Rel.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        GamePath.NoLink(folder);
+        foreach (string scripts in Directory.EnumerateFileSystemEntries(folder))
+        {
+            if (!Eq.Equals(Path.GetFileName(scripts), "Scripts") || !Directory.Exists(scripts)) return false;
+            GamePath.NoLink(scripts);
+            foreach (string path in Directory.EnumerateFileSystemEntries(scripts))
+            {
+                string rel = prefix + Path.GetFileName(path);
+                Asset asset;
+                if (!owned.Contains(rel) || !Package.Files.TryGetValue(rel, out asset) ||
+                    !asset.Shared || !asset.Retired || !asset.Known.Contains(Package.Finger(Target(asset))))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    private bool OtherMods(HashSet<string> owned = null)
     {
         HashSet<string> folders = new HashSet<string>(
             from k in Package.Files.Keys
-            where k.StartsWith("Binaries/Win64/ue4ss/Mods/")
+            where !Package.Files[k].Retired && k.StartsWith("Binaries/Win64/ue4ss/Mods/")
             select k.Split('/')[4],
             Eq
         );
         string path = Safe("Binaries/Win64/ue4ss/Mods");
-        if (
-            Directory.Exists(path)
-            && Directory.GetDirectories(path).Any((string k) => !folders.Contains(System.IO.Path.GetFileName(k)))
-        )
+        if (Directory.Exists(path))
         {
-            return true;
+            foreach (string folder in Directory.GetDirectories(path))
+            {
+                if (folders.Contains(Path.GetFileName(folder))) continue;
+                if (owned == null) owned = NewFiles();
+                if (!OwnedExample(folder, owned)) return true;
+            }
         }
         string[] array = new string[5]
         {
@@ -318,11 +354,13 @@ internal sealed partial class Manager
             where !p.Key.Retired && p.Value != "-" && !p.Key.Known.Contains(p.Value)
             select p.Key.Owner
         );
-        bool flag = OtherMods() || hashSet3.Count > 0;
+        if (hashSet3.Overlaps(Package.MenuGroup)) hashSet3.UnionWith(Package.MenuGroup);
+        bool flag = OtherMods(hashSet2) || hashSet3.Count > 0;
         foreach (KeyValuePair<Asset, string> item in dictionary)
         {
             Asset key = item.Key;
             string value = item.Value;
+            if (key.Shared && key.Retired && (flag || !hashSet2.Contains(key.Rel))) continue;
             bool flag2 = hashSet.Contains(key.Owner) && !key.Retired;
             if (key.Rel == "Binaries/Win64/ue4ss/UE4SS_Signatures/ConsoleManager.lua" && flag2 && !TestedGame())
             {
@@ -359,6 +397,9 @@ internal sealed partial class Manager
                 || key.Rel.EndsWith("/mods.json")
                 || key.Rel.EndsWith("/mods.txt")
                 || key.Rel.EndsWith("/load_order.txt");
+            if (flag2 && !flag && hashSet2.Contains(key.Rel) && key.Known.Contains(value) &&
+                (key.Rel.EndsWith("/mods.txt") || key.Rel.EndsWith("/mods.json")))
+                flag3 = false;
             if (flag2 && key.Rel == "Binaries/Win64/ue4ss/UE4SS-settings.ini" && key.Known.Contains(value))
             {
                 flag3 = false;

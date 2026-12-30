@@ -22,9 +22,9 @@ internal sealed class Downloader
         "https://git.yylx.win/", "https://gh.dpik.top/", "https://proxy.gitwarp.top/",
         "https://hub.glowp.xyz/"
     };
-    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/";
-    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.6/Mimi-mods.exe";
-    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.6/Mimi-mods.exe";
+    internal const string AppRelease = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.7/";
+    internal const string SiteApp = "https://mimi.pwpxx.top/v4.11.2.7/Mimi-mods.exe";
+    internal const string SiteAlias = "https://mimi-mods.vercel.app/v4.11.2.7/Mimi-mods.exe";
     // This endpoint redirects only to an explicitly configured CDN. No volume passes through a function.
     internal const string SitePack = "https://mimi.pwpxx.top/dist/v4.11/";
 #if LAUNCHER
@@ -244,7 +244,11 @@ internal sealed class Downloader
             // Do not overwrite an unfamiliar file, including a manually modified build.
             upgrade = group == "app" && filename == AppName && CanUpdate(folder);
             if (!upgrade)
+#if LAUNCHER
+                throw new IOException(Studio.PackWindow.Recovery(filename));
+#else
                 throw new IOException("这里已有不同版本的 " + filename + "。请换一个文件夹，或先把原文件移走。");
+#endif
         }
 
         bool created = !File.Exists(stage);
@@ -422,7 +426,7 @@ internal sealed class Downloader
         {
             cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "Mimi-mods-Setup/4.11.2.6";
+            req.UserAgent = "Mimi-mods-Setup/4.11.2.7";
             req.Timeout = 3950;
             req.ReadWriteTimeout = 3950;
             req.MaximumAutomaticRedirections = 6;
@@ -750,7 +754,7 @@ internal sealed class Downloader
 #endif
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.Method = "GET";
-        req.UserAgent = "Mimi-mods-Setup/4.11.2.6";
+        req.UserAgent = "Mimi-mods-Setup/4.11.2.7";
         req.Timeout = 6000;
         req.ReadWriteTimeout = 7500;
         req.MaximumAutomaticRedirections = 6;

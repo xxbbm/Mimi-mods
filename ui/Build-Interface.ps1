@@ -36,6 +36,7 @@ if($Target -eq 'desktop'){$parts+=@('desktop/passage','desktop/actor','desktop/h
 $parts+=@('deck','shell','games','input','binding','mapping','macro','recorder','l4','look','language','lessons','guide')
 foreach($name in 'bridge','task','games','binding','mapping','macro','l4','plan'){$parts+="$Target/$name"}
 if($Target -eq 'desktop'){$parts+='desktop/updates'}
+$parts+='desktop/menu'
 $parts+='start'
 $js=foreach($name in $parts){Read-Text "ui/$name.js"}
 $code="'use strict';`nconst DATA="+$data+";`n"+($js -join "`n;`n")

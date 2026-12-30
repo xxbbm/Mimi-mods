@@ -149,8 +149,188 @@ internal partial class Studio
             await Check("document.documentElement.lang==='zh-TW' && topDialog().el.innerText.includes('設定') && topDialog().el.innerText.includes('巨集')","traditional Chinese");
             await Snapshot("settings-tw");
             await ExecuteScript("many('.prefLang button',topDialog().el)[0].click();run('dismiss')");
-            await Check("document.documentElement.lang==='zh-CN' && pick('#heading').innerText.includes('模组库') && S.back.chosen.join()==='0,6,7'","restore Chinese");
+            await Check("document.documentElement.lang==='zh-CN' && pick('#heading').innerText.includes('模组库') && S.back.chosen.join()==='0,1,2,11'","restore Chinese");
             Console.WriteLine("PASS three languages, live translation of all 18 steps and original binding data");
+        }
+
+        async Task MenuPreferences()
+        {
+            string root=Path.Combine(Path.GetDirectoryName(settings),"MenuFixture");
+            foreach(var path in new[]{GamePath.Exe,GamePath.Pak})
+            {
+                string file=Path.Combine(root,path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllText(file,"fixture");
+            }
+            string mods=Path.Combine(root,@"Binaries\Win64\ue4ss\Mods");
+            string host=Directory.CreateDirectory(Path.Combine(mods,@"MMSHost\Scripts")).FullName;
+            string guide=Directory.CreateDirectory(Path.Combine(mods,@"ETBGuide\Scripts")).FullName;
+            string controls=Path.Combine(guide,"ETBControls.ini"),theme=Path.Combine(host,"MimiTheme.ini");
+            var previous=back;
+            await ExecuteScript(@"go('back',{instant:true});toast('');window.mmDir=S.back.dir;S.back.dir='';pick('.brand').click();
+                window.mmHit=a=>pick('[data-a=""'+a+'""]',topDialog().el).click();
+                window.mmPress=(code,key=code)=>document.dispatchEvent(new KeyboardEvent('keydown',{code,key,bubbles:true,cancelable:true}));
+                window.mmSet=(i,n)=>{const slider=many('.mmRange input',topDialog().el)[i];slider.value=n;slider.dispatchEvent(new Event('input',{bubbles:true}))};
+                window.mmOpen=()=>mmHit('menuOpen');
+                window.mmValues=()=>many('.mmKey kbd',topDialog().el).map(k=>k.innerText).join();
+                window.mmSizes=()=>many('.mmRange output',topDialog().el).map(o=>o.innerText).join();
+                window.mmCards=()=>[0,1,11].every(i=>many('.brief,.keysLine',many('#deck .tile')[i]).every(el=>el.scrollWidth<=el.clientWidth));
+                window.mmFit=()=>{const n=pick('.dialog-body',topDialog().el);return n.clientHeight>=n.scrollHeight&&n.clientWidth>=n.scrollWidth}");
+            await Check("pick('.mmEntry',topDialog().el) && mmCards() && mmFit()","MM settings fit with original preferences");
+            await Snapshot("mm-entry");
+            await ExecuteScript("mmOpen()");
+            await Check("topDialog().el.innerText.includes('选择游戏目录')","choose a folder first");
+            back=new global::Manager(root);
+            await ExecuteScript("closeDialog(true);S.back.dir='D:/Game';mmOpen()");
+            await Check("topDialog().el.innerText.includes('尚未安装 MM 菜单')","missing host");
+            File.WriteAllText(Path.Combine(host,"main.lua"),"-- legacy host");
+            File.WriteAllText(Path.Combine(guide,"main.lua"),"-- MMKeys");
+            await ExecuteScript("closeDialog(true);mmOpen()");
+            await Check("topDialog().el.innerText.includes('版本过旧')","legacy host");
+            File.WriteAllText(Path.Combine(host,"main.lua"),"-- MMChatWidth");
+            File.WriteAllText(Path.Combine(guide,"main.lua"),"-- legacy guide");
+            await ExecuteScript("closeDialog(true);mmOpen()");
+            await Check("mmValues()==='' && mmSizes()==='100%,100%,100%' && topDialog().el.innerText.includes('新版自动寻路')","legacy guide");
+            File.WriteAllText(Path.Combine(guide,"main.lua"),"-- MMKeys");
+            await ExecuteScript("closeDialog(true);mmOpen()");
+            await Check("mmValues()==='F1,M,B'&&mmFit()&&pick('[data-a=mmSave]',topDialog().el).disabled","MM shortcut defaults");
+            await Snapshot("mm-settings");
+            await ExecuteScript("mmHit('mmKey/9');mmPress('KeyO','o')");
+            await Check("pick('.mmHint.warn',topDialog().el).innerText.includes('上移') && topDialog().gameKey","hidden key conflict");
+            await Snapshot("mm-conflict");
+            await ExecuteScript("mmPress('KeyM','m')");
+            await Check("topDialog().el.innerText.includes('只用于后室导航')","reserved navigation");
+            await ExecuteScript("mmPress('F3')");
+            await Check("topDialog().el.innerText.includes('不支持')","reserved F3");
+            await ExecuteScript("mmPress('KeyW','w')");
+            await Check("mmValues()==='W,M,B' && topDialog().el.innerText.includes('默认键')","default game key warning");
+            await ExecuteScript("mmHit('mmKey/0');mmPress('F1')");
+            await Check("topDialog().el.innerText.includes('只用于房间管理')","reserved F1");
+            await ExecuteScript("mmPress('KeyB','b')");
+            await Check("topDialog().el.innerText.includes('已用于「武器商店」')","menu duplicate");
+            await ExecuteScript("mmPress('Escape');mmSet(0,135);mmSet(1,150);mmSet(2,60);mmHit('mmReset')");
+            await Check("mmValues()==='W,M,B' && mmSizes()==='100%,100%,100%'","reset scale only");
+            await ExecuteScript("mmSet(0,75);mmSet(1,60);mmSet(2,150);mmHit('dismiss')");
+            await Check("stack.length===1 && !appBusy","cancel MM settings");
+            if(File.Exists(controls)||File.Exists(theme))throw new Exception("Cancelled settings touched the game");
+            await ExecuteScript("mmOpen()");
+            await Check("mmValues()==='F1,M,B' && mmSizes()==='100%,100%,100%'","fresh settings after cancel");
+            await ExecuteScript(@"mmHit('mmKey/9');mmPress('F5');mmHit('mmKey/0');mmPress('KeyN','n');
+                mmHit('mmKey/5');mmPress('KeyG','g');mmSet(0,110);mmSet(1,120);mmSet(2,90)");
+            await Check("mmValues()==='F5,N,G' && mmSizes()==='110%,120%,90%' && !pick('[data-a=mmSave]',topDialog().el).disabled","stage MM edits");
+            await Snapshot("mm-edit");
+            await ExecuteScript("mmHit('mmSave')");
+            await Check("!appBusy&&stack.length===1&&pick('.preferences',topDialog().el)","save menu settings once");
+            string expected="menu=N\nup=O\ndown=P\nleft=Comma\nright=Period\npanel=G\nfire=LeftMouseButton\nreload=R\ninspect=Y\nroom=F5\nkeymap=2\n";
+            if(!File.ReadAllBytes(controls).SequenceEqual(System.Text.Encoding.UTF8.GetBytes(expected))||
+               !File.ReadAllBytes(theme).SequenceEqual(System.Text.Encoding.UTF8.GetBytes("day\nreduced=0\nmenuScale=110\nchatWidth=120\nchatHeight=90\n"))||
+               File.Exists(Path.Combine(settings,"Input.ini")))throw new Exception("MM settings protocol or isolation");
+            await ExecuteScript("toast('');mmHit('prefNight');settleTheme();mmOpen()");
+            await Check("mmValues()==='F5,N,G' && mmSizes()==='110%,120%,90%' && S.look.night","persisted menu and chat sizes");
+            await Snapshot("mm-settings-night");
+            await ExecuteScript("closeDialog(true);mmHit('prefNight');settleTheme();languageUI.use('en')");
+            await Check("mmCards() && mmFit() && !/[一-龥]/.test(pick('.mmEntry',topDialog().el).innerText)","English preferences fit");
+            await Snapshot("mm-entry-en");
+            await ExecuteScript("mmOpen()");
+            await Check("mmValues()==='F5,N,G' && mmFit() && !/[一-龥]/.test(topDialog().el.innerText)","English menu settings");
+            await Snapshot("mm-settings-en");
+            await ExecuteScript("mmHit('mmKey/9');mmPress('KeyR','r')");
+            await Check("topDialog().el.innerText.includes('Reload') && !/[一-龥]/.test(topDialog().el.innerText)","English conflict");
+            await ExecuteScript("closeDialog(true);languageUI.use('zh-TW');mmOpen()");
+            await Check("mmValues()==='F5,N,G' && mmCards() && mmFit() && topDialog().el.innerText.includes('遊戲內設定') && topDialog().el.innerText.includes('寬度')","Traditional Chinese menu");
+            await Snapshot("mm-settings-tw");
+            var priorTheme=File.ReadAllBytes(theme);
+            await ExecuteScript(@"mmHit('mmKey/9');mmPress('Slash','/');mmHit('mmKey/0');mmPress('PageUp');
+                mmHit('mmKey/5');mmPress('Digit0','0');mmHit('mmSave')");
+            await Check("!appBusy&&stack.length===1","save punctuation, navigation and number input");
+            if(File.ReadAllText(controls)!=expected.Replace("F5","Slash").Replace("menu=N","menu=PageUp").Replace("panel=G","panel=Zero")
+                || !File.ReadAllBytes(theme).SequenceEqual(priorTheme))throw new Exception("shortcut-only write or native key names");
+            await ExecuteScript("cleanDialogs();languageUI.use('zh-CN');S.back.dir=window.mmDir;go('back',{instant:true})");
+            back=previous;
+            Console.WriteLine("PASS in-game MM settings, version checks, shortcut conflicts, scale reset, exact file protocol, cancel, save and three languages");
+        }
+
+        async Task KeyBindings()
+        {
+            string file=Path.Combine(settings,"Input.ini");
+            if(keysFile.PathName!=file || File.Exists(file))throw new Exception("Key test must be isolated");
+            await ExecuteScript(@"go('keys',{instant:true});
+                window.hitKeyAction=a=>pick('[data-a=""'+a+'""]',topDialog()?.el||sub).click();
+                window.sendKey=(code,key=code,type='keydown',repeat=false)=>
+                    document.dispatchEvent(new KeyboardEvent(type,{code,key,repeat,bubbles:true,cancelable:true}));
+                window.sendButton=button=>topDialog().el.dispatchEvent(new PointerEvent('pointerdown',{button,bubbles:true,cancelable:true}));
+                window.sendWheel=deltaY=>topDialog().el.dispatchEvent(new WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true}));
+                window.keyWrites=[];window.keyInvoke=invoke;
+                invoke=(action,data)=>{if(action==='keySave')keyWrites.push(data);return keyInvoke(action,data)}");
+            await Check("many('.kColumn').length===3 && many('.kColumn').every(c=>many('.kRow',c).length===9) && "+
+                "new Set(many('.kRow').map(b=>b.dataset.a)).size===27 && !pick('.keyBoard,.kAside,.kDetails,.preset,select',sub) && "+
+                "!sub.innerText.includes('十字键') && !sub.innerText.includes('VR')","keyboard/mouse actions only");
+            await ExecuteScript("hitKeyAction('kSel/0')");
+            await Check("topDialog().el.innerText.includes('下蹲') && pick('[data-a=keySave]',topDialog().el).disabled","capture on click");
+            await Snapshot("keys-listen");
+            await ExecuteScript("sendKey('KeyF','f');sendKey('KeyG','g','keydown',true)");
+            await Check("pick('.kPreview',topDialog().el).textContent==='F' && pick('.kFeedback.warn',topDialog().el).textContent.includes('交互')","conflict and ignored repeats");
+            await Snapshot("keys-conflict");
+            await ExecuteScript(@"for(const [i,label] of ['鼠标左键','滚轮按下','鼠标右键','鼠标侧键 1','鼠标侧键 2'].entries()){
+                 sendButton(i);if(pick('.kPreview',topDialog().el).textContent!==label)throw Error(label)
+                }
+                for(const [code,key,label] of [['ControlRight','Control','右 Ctrl'],['Tab','Tab','Tab'],['Enter','Enter','回车'],
+                  ['Space',' ','空格'],['Numpad1','End','小键盘 1'],['ArrowDown','ArrowDown','↓']]){
+                 sendKey(code,key);if(pick('.kPreview',topDialog().el).textContent!==label)throw Error(code)
+                }
+                sendKey('F24')");
+            await Check("pick('[data-a=keySave]',topDialog().el).disabled && !S.keys.dirty.length","unsupported input cannot commit an older choice");
+            await ExecuteScript("sendWheel(120);hitKeyAction('dismiss')");
+            await Check("!topDialog()&&!S.keys.dirty.length&&S.keys.data[0].join()==='左 Ctrl'","cancel pending capture");
+            await ExecuteScript("hitKeyAction('kSel/0');sendKey('Escape');sendKey('Escape','Escape','keyup')");
+            await Check("!topDialog()&&S.page==='keys'","tap Esc to cancel");
+            await ExecuteScript("hitKeyAction('kSel/0');sendKey('Escape')");
+            await Check("pick('.kPreview',topDialog().el).textContent==='Esc'","hold Esc to bind");
+            await ExecuteScript("sendKey('Escape','Escape','keydown',true);sendKey('Escape','Escape','keyup')");
+            await Check("pick('.kPreview',topDialog().el).textContent==='Esc'&&!keyWrites.length","release preserves bound Escape");
+            if(File.Exists(file)||File.Exists(keysFile.Backup))throw new Exception("Capture wrote before confirmation");
+            await ExecuteScript("hitKeyAction('keyWheel')");
+            await Check("pick('.kPreview',topDialog().el).textContent==='滚轮双向'&&S.keys.data[0].join()==='左 Ctrl'","two directions pending");
+            await Snapshot("keys-wheel");
+            await ExecuteScript("hitKeyAction('keySave')");
+            await Check("!appBusy&&!topDialog()&&S.keys.backup&&!S.keys.dirty.length&&keyWrites.length===1&&"+
+                "keyWrites[0].value==='Crouch' && S.keys.data[0].join()==='滚轮向上,滚轮向下' && pick('.kRow .kValue').innerText==='滚轮双向'","one confirmation");
+            var wheel=File.ReadAllBytes(file);
+            var model=new InputModel(wheel);
+            if(!model.Get("Crouch").Keys.SequenceEqual(new[]{"MouseScrollUp","MouseScrollDown"}) ||
+               !model.Get("Secondary").Keys.SequenceEqual(new[]{"RightMouseButton"}) ||
+               !File.ReadAllText(file).Contains("Key=Gamepad_RightThumbstick") || File.ReadAllBytes(keysFile.Backup).Length!=0)
+                throw new Exception("Wheel must replace only Crouch, without right click");
+            await Snapshot("keys-saved");
+            await ExecuteScript("hitKeyAction('kSel/1');sendWheel(-120)");
+            await Check("pick('.kFeedback.warn',topDialog().el).innerText.includes('下蹲')","single scroll conflicts with pair");
+            await ExecuteScript("sendKey('F9');hitKeyAction('keySave')");
+            await Check("!appBusy && !topDialog() && keyWrites.length===2 && S.keys.data[1].join()==='F9'","replace previous choice with F9");
+            if(!File.ReadAllBytes(keysFile.Backup).SequenceEqual(wheel))throw new Exception("Wrong backup");
+            await ExecuteScript("hitKeyAction('keyBackup');run('accept')");
+            await Check("!appBusy && !topDialog() && S.keys.data[1].join()==='F'","restore last action");
+            if(!File.ReadAllBytes(file).SequenceEqual(wheel))throw new Exception("Inexact key rollback");
+            await ExecuteScript("hitKeyAction('kSel/7');sendButton(4);hitKeyAction('keySave')");
+            await Check("!appBusy&&!topDialog()&&S.keys.data[7].join()==='鼠标侧键 2'&&keyWrites.length===3","side mouse button to movement");
+            model=new InputModel(File.ReadAllBytes(file));
+            if(!model.Get("MoveForward-").Keys.SequenceEqual(new[]{"ThumbMouseButton2"}) ||
+               !model.Get("MoveForward+").Keys.SequenceEqual(new[]{"W"}))throw new Exception("Movement sign changed");
+            // An older installation can have both the wheel axis and right click,
+            // plus custom commands unknown to this launcher's fixed catalogue.
+            string foreign="ActionMappings=(ActionName=\"CustomAction\",Key=F11)\r\n";
+            string external=File.ReadAllText(file).Replace("Key=MouseScrollUp)","Key=MouseWheelAxis)")
+                .Replace("Key=MouseScrollDown)","Key=RightMouseButton)") + foreign;
+            File.WriteAllText(file,external);
+            await ExecuteScript("hitKeyAction('kSel/0');sendKey('F10');hitKeyAction('keySave')");
+            await Check("!appBusy && topDialog()?.el.innerText.includes('游戏配置已在其他地方更改') && "+
+                "S.keys.data[0].includes('滚轮双向') && S.keys.data[0].includes('鼠标右键')","external edit protection and reload");
+            if(File.ReadAllText(file)!=external || keysFile.PathName!=file)throw new Exception("External changes overwritten");
+            await ExecuteScript("run('dismiss');hitKeyAction('kSel/0');hitKeyAction('keyWheel');hitKeyAction('keySave')");
+            await Check("!topDialog() && !appBusy && S.keys.data[0].join()==='滚轮向上,滚轮向下'","upgrade old wheel without right click");
+            if(!File.ReadAllText(file).Contains(foreign) || File.ReadAllText(keysFile.Backup)!=external)
+                throw new Exception("Unknown binding lost");
+            await ExecuteScript("invoke=keyInvoke;toast('')");
+            Console.WriteLine("PASS 27 game actions, capture, conflicts, cancel, single-save, wheel directions, mouse, signed axes and backup");
         }
 
         async Task UpdateScenarios()
@@ -190,7 +370,7 @@ internal partial class Studio
                 await ExecuteScript("hostData({kind:'located',page:'back',data:{dir:'',installed:[]}})");
                 await Snapshot("guide-first");
                 await ExecuteScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); pick('.guideLayer').click(); pick('#deck .tile:nth-child(2)').click()");
-                await Check("tutorial.index===0 && workspace.inert && !S.back.chosen.includes(1)","no click-through or automatic advancement");
+                await Check("tutorial.index===0 && workspace.inert && S.back.chosen.join()==='0,1,2,11'","no click-through or automatic advancement");
                 await ExecuteScript("pick('[data-a=guideNext]').click()");
                 await Check("tutorial.index===1 && !pick('[data-a=guideBack]').hidden","next");
                 await Snapshot("guide-cards");
@@ -214,7 +394,7 @@ internal partial class Studio
                     if(step>1)await Snapshot("guide-"+(step+1));
                     await ExecuteScript("pick('[data-a=guideNext]').click()");
                 }
-                await Check("!tutorial && S.back.chosen.join()==='0,6,7'","end guide");
+                await Check("!tutorial && S.back.chosen.join()==='0,1,2,11'","end guide");
                 await ExecuteScript("pick('.brand').click();many('.prefLine .seg button')[0].click()");
                 await Check("revealAfter===360","hover delay");
                 await ExecuteScript("many('.prefLine .seg button')[1].click();pick('[data-a=prefNight]').click()");
@@ -243,7 +423,7 @@ internal partial class Studio
                 Console.WriteLine("PASS controller and macro tours, independent skip/replay and preservation of uncommitted edits");
                 await Languages(preferences);
                 await ExecuteScript("window.beforeMpTest=structuredClone(S.back);setBack({dir:'D:/Games/EscapeTheBackrooms',installed:Array.from({length:12},(_,i)=>i),scriptUpdate:true,undo:true,pending:false});go('back',{force:true,instant:true})");
-                await Check("pick('#gamefoot .hint').innerText.includes('有联机修复待安装') && S.back.chosen.length===12 && !appBusy","pending multiplayer fix with identical selections");
+                await Check("pick('#gamefoot .hint').innerText.includes('有模组文件需要检查') && S.back.chosen.length===12 && !appBusy","pending mod repair with identical selections");
                 await Snapshot("multiplayer-update");
                 await ExecuteScript("S.back.scriptUpdate=false;renderHere('back')");
                 await Check("pick('#gamefoot .hint').innerText.includes('核对文件') && S.back.chosen.length===12","clear multiplayer fix after applying");
@@ -266,11 +446,11 @@ internal partial class Studio
                     await ExecuteScript("go('back',{instant:true})");
                 }
                 await ExecuteScript("run('night');settleTheme();go('back',{instant:true});pick('#deck .tile:nth-child(2)').click()");
-                await Check("S.back.chosen.includes(1)","card selection");
-                await ExecuteScript("go('keys',{instant:true});S.keys.idx=0;addBinding('F9');run('keySave');run('accept')");
-                await Check("!appBusy && S.keys.backup && !S.keys.dirty.length && S.keys.data[0].includes('F9')","save key");
-                await ExecuteScript("run('keyBackup');run('accept')");
-                await Check("!appBusy && !S.keys.data[0].includes('F9')","restore key");
+                await Check("S.back.chosen.join()==='2'","unlink menus without altering chat");
+                await ExecuteScript("pick('#deck .tile:nth-child(12)').click()");
+                await Check("S.back.chosen.slice().sort((a,b)=>a-b).join()==='0,1,2,11'","reselect all linked menus from room management");
+                await MenuPreferences();
+                await KeyBindings();
                 await ExecuteScript("go('pad');S.pad.maps[1][2]='F';S.pad.maps[0][3]='滚轮向上';renderPad(false);run('padSave')");
                 await Check("!appBusy&&!S.pad.dirty && !topDialog()","save pad");
                 var padData=PadMapping.Profile.Load(Path.Combine(settings,"backrooms-pad-v1.txt"));
@@ -284,6 +464,7 @@ internal partial class Studio
                 await Check("many('select',topDialog().el).length===18","recommended choices");
                 await ExecuteScript("closeDialog(true);go('look');run('credits');run('license/7')");
                 await Check("topDialog().el.innerText.includes('Nefarius')","driver credits");
+                DesktopTests.TestBrowser=System.Diagnostics.Process.GetProcessById((int)browser.BrowserProcessId);
                 Console.WriteLine("PASS six pages in both modes, real Input.ini undo, pad and macro persistence, recommendations and credits");
             }
             catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; }
@@ -295,6 +476,7 @@ internal partial class Studio
 internal static class DesktopTests
 {
     internal static string Pictures;
+    internal static System.Diagnostics.Process TestBrowser;
 
     [STAThread]
     public static int Main(string[] args)
@@ -319,6 +501,13 @@ internal static class DesktopTests
             application.Run(window);
             if(Environment.ExitCode==0)
             {
+                // WebView2 may finish flushing its isolated profile just after its
+                // owner closes. Let this instance exit before testing removal.
+                using(var process=TestBrowser)
+                {
+                    if(process==null || !process.WaitForExit(5000))
+                        throw new Exception("The isolated WebView2 browser did not exit");
+                }
                 var folder=Path.Combine(trial,"Mimi-mods");
                 Directory.CreateDirectory(folder);
                 File.WriteAllText(Path.Combine(folder,MimiInstall.App),"fixture");

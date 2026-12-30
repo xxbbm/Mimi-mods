@@ -281,7 +281,7 @@ internal partial class Studio
                     undo.Add("star" + oldStar.version);
                     removed++;
                 }
-                foreach (string id in L4Mods.order)
+                foreach (string id in L4Mods.RemovalOrder(L4Mods.order))
                     if (remove.Contains(id) && (states[id][0] == "1" || states[id][0] == "2"))
                     {
                         Tell(worker, 7, "正在切换 " + L4Mods.Info(id)[4]);

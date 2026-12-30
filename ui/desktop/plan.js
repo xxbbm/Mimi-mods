@@ -105,7 +105,7 @@ Object.assign(actions,{
    const scan=await perform('校验求生之路 2 文件','leftScan',{},{line:'正在检查游戏版本、模组和补丁…'});
    if(!scan)return;
    const d=S.left,chosen=d.chosen,versions=d.versions;setLeft(scan);d.chosen=chosen;d.versions=versions;renderHere('left');
-   const issues=Object.entries(d.warnings).map(([id,text])=>'<p class="diskText mt8">'+esc(l4name(id))+'　'+esc(text)+'</p>').join('');
+   const issues=(d.packIssue?packAdvice(d):'')+Object.entries(d.warnings).map(([id,text])=>'<p class="diskText mt8">'+esc(l4name(id))+'　'+esc(text)+'</p>').join('');
    info('校验完成',`<div class="card"><div class="between">游戏版本<b>${scan.supported?'2.2.4.3':'版本不匹配'}</b></div><div class="divider"></div><div class="between">已安装模组<b>${d.installed.length} 项</b></div><div class="divider"></div><div class="between">稳定性补丁<b>${d.patch?'已安装':d.restorePatch?'可恢复备份':'未安装'}</b></div></div>${issues||'<p class="mt">未发现缺失或被其他工具改动的模组文件。</p>'}`,'完成',{w:480})
  },false)
 });

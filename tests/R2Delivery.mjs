@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {serve} from '../distribution/download-worker.mjs'
 
-const zip='/releases/download/v4.11.2.6/Mimi-mods-4.11.2.6-Backrooms-Offline.zip'
+const zip='/releases/download/v4.11.2.7/Mimi-mods-4.11.2.7-Backrooms-Offline.zip'
 const vol='/releases/download/v4.11/backrooms-01.bin'
 const assets={[zip]:{size:12,sha:'hash',chunks:[['a',5],['b',7]]},
   [vol]:{size:5,sha:'hash',chunks:[['a',5]]}}
@@ -108,4 +108,32 @@ test('offline verifier checks release bytes and detects range corruption, indepe
   await assert.rejects(()=>verifyFile(zip,file,request),{code:'ERR_ASSERTION'})
   await assert.rejects(()=>verifyFile('/'+zip,file,request),{code:'ERR_ASSERTION'})
   assert.equal(reads,12)
+})
+
+test('three-part archive resumes on every seam and checks the full stream and the tagged EXE',async()=>{
+  const parts=[Buffer.alloc(77000,17),Buffer.alloc(82000,35),Buffer.alloc(80500,75)]
+  for(const path of [zip,'/releases/download/v4.11.2.7/Mimi-mods.exe']){
+    const data=Buffer.concat(parts)
+    const file={size:data.length,chunks:parts.map((p,i)=>[i,p.length]),sha:createHash('sha256').update(data).digest('hex')}
+    const table={[path]:file}
+    let reads=0
+    const storage={
+      async get(k,{range}){
+        reads++
+        const part=parts[k]
+        const buf=part.subarray(range.offset,range.offset+range.length)
+        return {size:part.length,body:new Response(buf).body,range}
+      }
+    }
+    const request=(url,opts)=>serve(new Request(url,opts),{PACKS:storage},{waitUntil(){}},table)
+    assert.equal(await verifyFile(path,file,request),data.length)
+    assert.equal(reads,9)
+    const whole=await request('https://dl.pwpxx.top'+path,{headers:{Range:'bytes=76998-159001'}})
+    assert.equal(whole.status,206)
+    assert.deepEqual(Buffer.from(await whole.arrayBuffer()),data.subarray(76998,159002))
+    assert.equal(reads,12)
+    file.chunks.push([4,20])
+    assert.equal((await request('https://dl.pwpxx.top'+path)).status,503)
+    assert.equal(reads,12)
+  }
 })

@@ -128,12 +128,9 @@ code{color:var(--active);font:600 14px Consolas,monospace;line-height:32px}
 .gameLeft .wideTitle.stretch .long{top:49px;font-size:12.5px;line-height:19px}
 .gameLeft .wideTitle.stretch .face .tag{right:13px}
 .gameLeft .tile:not(.stretch) .face .long,.gameLeft .tile:not(.stretch) .face .keysLine{pointer-events:none}
-.kDetails{scrollbar-gutter:stable;overflow-x:hidden}
-.kDetails .boundChips{padding-left:1px}
-.keysLayout .kDetails>button.block{margin-bottom:1px}
 .kRow,.preset,.catTab,.choice,.pathOption,.gOption,.seg,.bindcell,.stepRow,.fanBtn,.installerGame{isolation:isolate}
-.kRow,.preset,.catTab,.choice,.pathOption,.gOption,.fanBtn,.installerGame,.bindcell,.keycap,.key,.checkline{position:relative}
-.kRow,.preset,.catTab,.choice,.pathOption,.key,.keycap{transition:transform .21s cubic-bezier(.2,1.45,.43,1),color .18s,box-shadow .19s,background .2s}
+.kRow,.preset,.catTab,.choice,.pathOption,.gOption,.fanBtn,.installerGame,.bindcell,.key,.checkline{position:relative}
+.kRow,.preset,.catTab,.choice,.pathOption,.key{transition:transform .21s cubic-bezier(.2,1.45,.43,1),color .18s,box-shadow .19s,background .2s}
 .kRow:active:not(:disabled),.catTab:active:not(:disabled),.choice:active:not(:disabled){transform:scale(.975)}
 .inkdrop{position:absolute;inset:0;pointer-events:none;isolation:isolate;overflow:hidden;border-radius:inherit;z-index:4;color:var(--accent)}
 .inkdrop>i{position:absolute;display:block;border-radius:100%;background:var(--tint);box-shadow:inset 0 0 0 2px var(--edge);opacity:0;animation:inkdrop .46s cubic-bezier(.17,.74,.29,1)}

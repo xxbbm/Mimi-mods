@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {transfer, file, version, checkIndex, routeOrder} from '../site/offline.mjs'
+import {delivery} from '../site/api/delivery.mjs'
 import {setTimeout as delay} from 'node:timers/promises'
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -12,16 +13,53 @@ const index = {file, size:bytes.length, block:chunk, hashes:[0,5,10,15].map(i=>h
 function reply(body,offset=0) {
   return new Response(body,{status:206,headers:{'Content-Range':'bytes '+offset+'-16/17'}})
 }
+const web = readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
+const config = JSON.parse(readFileSync(new URL('../site/vercel.json',import.meta.url)))
 test('same-origin versioned checksum index and mirror CSP',()=>{
   const good = {file, size:340900000, block:4194304, hashes:Array(82).fill(hash(bytes))}
   assert.equal(checkIndex(good),good)
+  const large = {...good,size:648350000}
+  large.hashes = Array(Math.ceil(large.size/large.block)).fill(hash(bytes))
+  assert.equal(checkIndex(large),large)
+  assert.throws(()=>checkIndex({...large,hashes:good.hashes}))
+  assert.throws(()=>checkIndex({...large,size:1024**3+1,hashes:Array(257).fill(hash(bytes))}))
   for (const change of [{file:'custom.zip'},{size:-1},{block:0},{hashes:[]},{hashes:Array(82).fill('invalid')}])
     assert.throws(()=>checkIndex({...good,...change}))
-  const web = readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   assert.ok(web.includes(file) && web.includes('src="/offline.mjs"') && web.includes(version))
-  const config = JSON.parse(readFileSync(new URL('../site/vercel.json',import.meta.url)))
   const policy = config.headers.at(-1).headers.find(v=>v.key==='Content-Security-Policy').value
   assert.ok(policy.includes("connect-src 'self' https://gh-proxy.com https://gh-proxy.org https://fastgit.cc https://gh.monlor.com https://ghm.078465.xyz https://dl.pwpxx.top;"))
+})
+test('the public links hand off only this release to R2 or GitHub, including ranged GET and HEAD',async()=>{
+  const origin='https://mimi.pwpxx.top'
+  const tag='v'+version
+  const patch='Mimi-mods-'+version+'-Backrooms-Patch.zip'
+  const links=[
+    ['/api/delivery?file='+file,file],
+    ['/'+tag+'/Mimi-mods.exe','Mimi-mods.exe'],
+    ['/'+patch,patch]
+  ]
+  for(const [link,name] of links){
+    assert.ok(web.includes('href="'+link+'"'),link)
+    const path=name===file ? link : config.rewrites.find(rule=>rule.source===link)?.destination
+    assert.ok(path?.startsWith('/api/delivery?file='),link)
+    for(const enabled of ['1','backrooms','0',undefined]){
+      const r2=enabled==='1'||enabled==='backrooms'
+      const target=r2?'https://dl.pwpxx.top':'https://github.com/xxbbm/Mimi-mods'
+      for(const method of ['GET','HEAD']){
+        const response=delivery(new Request(origin+path,{method,headers:{Range:'bytes=4096-'}}),enabled)
+        assert.equal(response.status,307)
+        assert.equal(response.body,null)
+        assert.equal(response.headers.get('cache-control'),'no-store')
+        assert.equal(response.headers.get('location'),target+'/releases/download/'+tag+'/'+name)
+      }
+      if(name===file)
+        assert.deepEqual(await delivery(new Request(origin+path+'&mode=routes'),enabled).json(),{r2})
+    }
+  }
+  for(const query of ['','&tag=v4.11','&tag='+tag+'&tag='+tag,'&tag='+tag+'&file='+patch])
+    assert.equal(delivery(new Request(origin+'/api/delivery?file=Mimi-mods.exe'+query),'1').status,404)
+  assert.ok(web.includes('href="/Mimi-mods-Setup.exe"'))
+  assert.ok(web.includes('href="/Mimi-mods-'+version+'-Report-Only.zip"'))
 })
 test('a corrupt block and a stalled mirror cannot replace the verified prefix',async()=>{
   const written=[], attempts=[], urls=[]

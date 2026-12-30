@@ -87,7 +87,7 @@ function copyText(value){
 function buildLook(){return {night:false,palette:3,icon:'auto',wall:false,custom:'',useCustom:false,wallTitle:'',x:60,y:50,dark:0,pan:false,audio:false,motion:!osMotion.matches}}
 function defaults(){
  return {page:'back',from:'back',look:buildLook(),
- back:{dir:'',chosen:[0,6,7],installed:[],undo:null,restore:[0,6,7]},
+ back:{dir:'',chosen:[0,1,2,11],installed:[],undo:null,restore:[0,1,2,11]},
  left:leftDefaults(),keys:keysDefaults(),pad:padDefaults(),macro:macroDefaults(),
  lastPage:'back'};
 }

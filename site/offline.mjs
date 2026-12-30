@@ -1,6 +1,6 @@
 // Optional desktop-browser download. The ordinary link always stays usable.
 // The signed-in session, cookies and referring page are never sent to a mirror.
-export const version = '4.11.2.6'
+export const version = '4.11.2.7'
 export const file = 'Mimi-mods-' + version + '-Backrooms-Offline.zip'
 const source = 'https://github.com/xxbbm/Mimi-mods/releases/download/v' + version + '/' + file
 // Only hosts that serve cross-origin byte ranges AND expose Content-Range.
@@ -70,7 +70,7 @@ async function availableR2(stop) {
 
 export function checkIndex(index) {
   if (index?.file !== file || index.block !== chunkSize || !Number.isSafeInteger(index.size) ||
-      index.size < 300000000 || index.size > 400000000 || !Array.isArray(index.hashes) ||
+      index.size < 300000000 || index.size > 1024 ** 3 || !Array.isArray(index.hashes) ||
       index.hashes.length !== Math.ceil(index.size / chunkSize) ||
       !index.hashes.every(hash => typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash)))
     throw Error('Invalid release index')

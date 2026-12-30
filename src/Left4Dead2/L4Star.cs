@@ -220,14 +220,14 @@ internal partial class Studio
                         {
                             var entry = zip.GetEntry(n.Replace('\\', '/'));
                             if (entry == null)
-                                throw new InvalidDataException("缺少星月夜资源。\n" + n);
+                                throw PackWindow.PackError();
                             string temp = Path.Combine(stage, "new" + temps.Count);
                             temps.Add(temp);
                             using (var input = entry.Open())
                             using (var output = File.Open(temp, FileMode.CreateNew, FileAccess.Write))
                                 input.CopyTo(output);
                             if (Digest(temp) != hashes[n])
-                                throw new InvalidDataException("星月夜资源校验未通过。\n" + n);
+                                throw PackWindow.PackError();
                         }
                     }
                 if (owned)

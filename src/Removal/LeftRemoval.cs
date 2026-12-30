@@ -103,8 +103,7 @@ internal partial class Studio
                 L4Pack.Validate(root,true);
             if (!apply) return;
             if(star) L4Star.Change(root,0);
-            // The quick-rescue bot depends on the main add-on.
-            foreach(string id in list.OrderBy(i=>i==L4Mods.Bot?0:i==L4Mods.Quick?2:1))
+            foreach(string id in L4Mods.RemovalOrder(list))
                 L4Mods.Change(root,id,false);
             if(menu)L4Menu.Change(root,0);
             if(!config.Restore(true,retained) && names.Count>0 && File.Exists(order))

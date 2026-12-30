@@ -122,8 +122,9 @@ internal partial class Studio
                     string keyError = null;
                     if (testMode) keysFile = new InputStore(Path.Combine(settings, "Input.ini"));
                     try { keys = KeysState(); } catch (Exception ex) { keyError = ex.Message; }
+                    var optionalState = PackWindow.InspectOptional();
                     var hello = new { keys, keyError, preferences = new InterfacePreferences(settings).Desktop(), mapping = PadState(), presets = Presets(false),
-                        leftPresets = Presets(true), optional = OptionalPresent() };
+                        leftPresets = Presets(true), optional = optionalState.pack, packIssue = optionalState.packIssue };
                     if (!testMode) AutoLocate();
                     OnReady();
                     return hello;
@@ -141,9 +142,11 @@ internal partial class Studio
                 case "backRestore":
                     return await Task.Run(() => ChangeBack(r));
                 case "keySave": case "keyRestore": case "keyReload": return EditBindings(r);
+                case "menuRead": case "menuSave": return await MenuCommand(r);
                 case "padSave": case "padStop": case "padState": case "driver": case "repair":
                 case "macroSave": case "macroStop": case "macroExport": case "macroImport":
                     return await InputCommand(r);
+                case "leftPackStatus": return PackWindow.InspectOptional();
                 case "leftFolder": case "leftScan": case "leftDownload": case "leftApply":
                 case "leftPatch": case "leftRestore": case "leftCleanPlan": case "leftClean":
                     return await LeftCommand(r);

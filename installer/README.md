@@ -1,4 +1,4 @@
-# Mimi-mods 4.11.2.6 安装器和官网
+# Mimi-mods 4.11.2.7 安装器和官网
 
 普通玩家请直接使用[官网](https://mimi.pwpxx.top/)的「下载 Windows 安装器」。本页供维护者使用。
 
@@ -20,15 +20,15 @@
 .\support\Build-Report.ps1 -Test
 node --test tests/UpdateRelay.mjs tests/Delivery.mjs tests/OfflineDownload.mjs tests/R2Delivery.mjs
 .\installer\Build-Offline.ps1 -Volumes .\.cache\volumes
-.\installer\Stage-Release.ps1 -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe -PreviousUpdate .\.cache\v4.11.1\Mimi-mods.exe -Previous4121 .\.cache\v4.11.2.1\Mimi-mods.exe -Previous4122 .\.cache\v4.11.2.2\Mimi-mods.exe -Previous4123 .\.cache\v4.11.2.3\Mimi-mods.exe -Previous4124 .\.cache\v4.11.2.4\Mimi-mods.exe -Previous4125 .\.cache\v4.11.2.5\Mimi-mods.exe
+.\installer\Stage-Release.ps1 -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe -PreviousUpdate .\.cache\v4.11.1\Mimi-mods.exe -Previous4121 .\.cache\v4.11.2.1\Mimi-mods.exe -Previous4122 .\.cache\v4.11.2.2\Mimi-mods.exe -Previous4123 .\.cache\v4.11.2.3\Mimi-mods.exe -Previous4124 .\.cache\v4.11.2.4\Mimi-mods.exe -Previous4125 .\.cache\v4.11.2.5\Mimi-mods.exe -Previous4126 .\.cache\v4.11.2.6\Mimi-mods.exe -PreviousWeb .\.cache\www-previous -MenuPackage .\.cache\Mimi-menu-art-4.11.2.7.zip
 ```
 
-构建离线包前，把 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 的 4 个后室分卷放到 `.cache\volumes`，或按下文从原始整包拆分。正式部署时，将 [v4.11 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/Mimi-mods.exe) 和 [v4.11.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/Mimi-mods.exe) 和 [v4.11.2.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/Mimi-mods.exe) 以及 [v4.11.2.2 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.2/Mimi-mods.exe) 和 [v4.11.2.3 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.3/Mimi-mods.exe)、[v4.11.2.4 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods.exe)、[v4.11.2.5 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods.exe) 分别放在上面七个路径，供旧安装器使用。打包脚本会核对原版文件摘要。接口测试需要 Node.js 20 或更新版本。
+构建离线包前，把 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 的 4 个后室分卷放到 `.cache\volumes`，或按下文从原始整包拆分。正式部署时，将 [v4.11 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11/Mimi-mods.exe) 和 [v4.11.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.1/Mimi-mods.exe) 和 [v4.11.2.1 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.1/Mimi-mods.exe) 以及 [v4.11.2.2 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.2/Mimi-mods.exe) 和 [v4.11.2.3 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.3/Mimi-mods.exe)、[v4.11.2.4 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.4/Mimi-mods.exe)、[v4.11.2.5 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.5/Mimi-mods.exe) 以及 [v4.11.2.6 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.6/Mimi-mods.exe) 分别放在上面八个路径，供旧安装器使用。打包脚本会核对原版文件摘要。`-PreviousWeb` 指向保留了 4.11.2.3 至 4.11.2.6 补丁、排查包和分块索引的上一版生产站目录。接口测试需要 Node.js 20 或更新版本。
 
 - `bin\Mimi-mods.exe` 是启动器。它能读原版 U 盘整包和在线安装器写入的两个独立资源包。
 - `bin\Mimi-mods-Setup.exe` 是在线安装器。它内置刚编译的启动器和所有资源分卷的长度、名称与 SHA-256。
 - `bin\SHA256SUMS.txt` 列出安装器、启动器、分卷和三个 ZIP 的摘要。完整离线包只含后室，补丁不含分卷，单独的联机排查工具只生成本地文本。
-- `.cache\www-4.11.2.6` 是可部署到 Vercel 的官网目录，包含互动预览、安装器、启动器备用下载、校验值和许可声明。`api/latest.mjs` 作为 Vercel 函数提供版本查询。大资源由 GitHub Releases 提供。
+- `.cache\www-4.11.2.7` 是可部署到 Vercel 的官网目录，包含互动预览、安装器、版本化的下载转发、校验值和许可声明。`api/latest.mjs` 作为 Vercel 函数提供版本查询。新版主程序、更新补丁与离线包通过 307 转到已启用的下载站或 GitHub Releases。
 
 构建脚本需要 [ViGEm.NET](../THIRD_PARTY/ViGEm.NET.txt) 客户端和 Microsoft WebView2 SDK，默认还会嵌入 Nefarius 的官方 ViGEmBus 安装包。离线构建时给第一条命令追加 `-ClientPackage`、`-WebViewPackage` 和 `-DriverInstaller` 指向本地文件。启动器和安装器需要成对构建、发布。重新编译的 EXE 可能产生不同摘要，本地新编译的安装器不能假定旧发行版中的 EXE 与它匹配。
 
@@ -45,7 +45,7 @@ Compare-Object (Get-Content .\installer\pack-manifest.txt) (Get-Content .\.cache
 
 ## 测试
 
-下列测试使用输出目录中的真实分卷，模拟 GitHub 不可用、镜像返回错误数据、取消、断点续传、只装后室、补装求生之路 2 和再次校验。加上 `-PreviousLauncher` 还会验证旧版升级、复用已有两款模组包和同名文件保护。测试目录必须是一个不存在的新路径，须保留约 3.2 GB 空间。
+下列测试使用输出目录中的真实分卷，模拟 GitHub 不可用、镜像返回错误数据、取消、断点续传、只装后室、补装求生之路 2 和再次校验。加上 `-PreviousLauncher` 还会验证旧版升级、复用已有两款模组包和同名文件保护。测试目录必须是一个不存在的新路径，须保留至少 5 GB 空间。
 
 ```powershell
 .\installer\Build-Setup.ps1 -Test -Volumes .\.cache\volumes -TestFolder .\.cache\trial -PreviousLauncher .\.cache\v4.11\Mimi-mods.exe
@@ -83,10 +83,10 @@ MM 设置里的导出操作按需读取 `EscapeTheBackrooms\Saved\Crashes`、两
 ## 发布与更新提醒
 
 1. 同步修改程序、安装器和排查工具的版本、下载地址、官网、离线说明、打包脚本和测试。构建后用文件版本、字节数和 SHA-256 在 `known-launchers.txt` 追加本次发布的启动器。安装器识别已知旧版和同版本较早的离线构建，跳过当前文件，保留无法识别的同名程序。
-2. 运行上述测试并核对清单。向 GitHub 发布正式版 `v4.11.2.6`，附上 `Mimi-mods-Setup.exe`、`Mimi-mods.exe`、三个 ZIP 和 `SHA256SUMS.txt`，设为 Latest。32 个未变化的 `.bin` 分卷继续从 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 获取。请保留这个发行版和原附件。
-3. 将 `.cache\www-4.11.2.6` 部署到官网，保留 `vercel.json` 和 `api` 下两个函数。根目录、`v4.11.1/`、`v4.11.2.1/`、`v4.11.2.2/`、`v4.11.2.3/`、`v4.11.2.4/` 和 `v4.11.2.5/` 内的启动器分别留给旧安装器，新主程序在 `v4.11.2.6/Mimi-mods.exe`。确认官网和 GitHub 的安装器摘要一致，且 `/api/latest` 和 `/update.json` 均指向正式版。可用 `.\bin\UpdateTests.exe --live` 从本机验证查询。
+2. 运行上述测试并核对清单。向 GitHub 发布正式版 `v4.11.2.7`，附上 `Mimi-mods-Setup.exe`、`Mimi-mods.exe`、三个玩家 ZIP、开发者素材 `Mimi-menu-art-4.11.2.7.zip` 和 `SHA256SUMS.txt`，设为 Latest。32 个未变化的 `.bin` 分卷继续从 [v4.11](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11) 获取。请保留这个发行版和原附件。
+3. 将 `.cache\www-4.11.2.7` 部署到官网，保留 `vercel.json` 和 `api` 下两个函数。根目录、`v4.11.1/`、`v4.11.2.1/`、`v4.11.2.2/`、`v4.11.2.3/`、`v4.11.2.4/`、`v4.11.2.5/` 和 `v4.11.2.6/` 内的启动器分别留给旧安装器，新主程序在 `v4.11.2.7/Mimi-mods.exe`。确认官网和 GitHub 的安装器摘要一致，且 `/api/latest` 和 `/update.json` 均指向正式版。可用 `.\bin\UpdateTests.exe --live` 从本机验证查询。
 
-**以后发布新版时**，使用递增的数字标签（如 `v4.11.2.7`）并同步更新安装器文件版本。只提交代码、创建草稿或发行预览版不会触发正式版提醒。启动器先查 GitHub Latest，再尝试官网的只读接口和静态快照。只有点「下载更新」才从固定地址下载安装器。启动器会核对摘要、产品名和版本号，等待玩家再次确认才打开。请保持附件文件名和程序标识不变。
+**以后发布新版时**，使用递增的数字标签（如 `v4.11.2.8`）并同步更新安装器文件版本。只提交代码、创建草稿或发行预览版不会触发正式版提醒。启动器先查 GitHub Latest，再尝试官网的只读接口和静态快照。只有点「下载更新」才从固定地址下载安装器。启动器会核对摘要、产品名和版本号，等待玩家再次确认才打开。请保持附件文件名和程序标识不变。
 
 ## 可选的文件加速
 
@@ -95,28 +95,28 @@ MM 设置里的导出操作按需读取 `EscapeTheBackrooms\Saved\Crashes`、两
 安装器和启动器补下载通过官网预留的分卷入口测速，GitHub 直连与原有 12 条镜像保留。官网「试试多线路下载」只在用户选择保存位置后测速，从支持浏览器分段读取的 5 条镜像和已启用的 R2 线路中择优。每条线路试读 64 KiB，同时最多 4 条。未启用 R2 或查询不到配置时继续使用镜像。
 
 1. 使用独立的私有 R2 Standard 存储桶，关闭公开访问。先检查账户的剩余额度和 Workers Free 计划。R2 按账户合计，超过免费额度会计费。
-2. 用 Node.js 20 或更高版本运行下方命令。第二个目录需包含已发布的完整 ZIP。准备程序会核对分卷和 ZIP 的 SHA-256，生成 34 个对象的本机清单及下载脚本。两个 ZIP 片段按需合并成一个下载，支持跨片段断点续传。更换版本时需同步更新准备程序内的 ZIP 版本、大小和摘要。
+2. 用 Node.js 20 或更高版本运行下方命令。第二个目录应包含主程序、更新补丁和后室完整包。发布准备程序按 `distribution/release-4.11.2.7.json` 中的固定字节数和 SHA-256 核对这三份文件。每次发布新版本时，先单独核验本次构建与清单，再更新对应的发布记录。
 
 ~~~powershell
 node distribution/prepare-r2.mjs .\.cache\volumes .\bin .\.cache\delivery
 ~~~
 
-3. 按 upload-local.json 的文件名上传 32 个分卷和 split 目录中的两个 ZIP 片段到桶根目录。清单包含本机路径，禁止公开上传。Cloudflare Pages Direct Upload 仅部署 pages 目录中的两个文件。用 PACKS 绑定私有桶，绑定变动后重新部署。给 Pages 设置下载子域名 dl.pwpxx.top，现有官网保留在 Vercel。
-4. 在启用前，核验每个 HTTPS 文件的摘要、长度、206 响应、跨域访问和断点续传。每次公开请求最多读取两个对象。保留 Workers Free 的每日配额并核对同账户其他使用量，避免其他服务消耗 R2 剩余额度。详见 [R2 计价](https://developers.cloudflare.com/r2/pricing/) 和 [Pages 请求限制](https://developers.cloudflare.com/pages/functions/pricing/)。
-   在仓库根目录运行 `node distribution/verify-r2.mjs .\.cache\delivery`，会从下载域名读取全部文件并核对 SHA-256 和范围响应。只验证后室和离线 ZIP 时追加 `--backrooms`。全量验证要接收约 3.45 GB 数据，不会改动线上配置。
+3. 按 upload-local.json 的文件名上传缺失的分卷和 `split` 目录中 7 个新版片段到桶根目录。清单包含本机路径，禁止公开上传。Cloudflare Pages Direct Upload 仅部署 pages 目录中的两个文件。用 PACKS 绑定私有桶，绑定变动后重新部署。给 Pages 设置下载子域名 dl.pwpxx.top，现有官网保留在 Vercel。
+4. 在启用前，核验每个 HTTPS 文件的摘要、长度、206 响应、跨域访问和断点续传。每次公开请求最多读取三个对象。保留 Workers Free 的每日配额并核对同账户其他使用量，避免其他服务消耗 R2 剩余额度。详见 [R2 计价](https://developers.cloudflare.com/r2/pricing/) 和 [Pages 请求限制](https://developers.cloudflare.com/pages/functions/pricing/)。
+   在仓库根目录运行 `node distribution/verify-r2.mjs .\.cache\delivery`，会从下载域名读取全部文件并核对 SHA-256 和范围响应。只验证后室和离线 ZIP 时追加 `--backrooms`。全量验证要接收约 4.32 GB 数据，不会改动线上配置。
 5. 验证通过后按下方配置 Vercel 开关。未通过时保持关闭。回退时先关闭开关并重新部署官网，确认原有下载正常，再考虑移除下载域名和绑定。
 
 ### 下载入口和开关
 
-官网直接提供安装器、启动器、小补丁和排查工具。完整离线包默认从 GitHub Releases 下载。资源地址 `/dist/v4.11/<分卷名>` 默认返回 204，安装器跳过未配置的线路，继续使用 GitHub 和镜像。函数仅接受指定的文件名，不代理任意网址。
+官网直接提供安装器和排查工具。当前启动器、更新补丁和完整离线包默认从 GitHub Releases 下载。资源地址 `/dist/v4.11/<分卷名>` 默认返回 204，安装器跳过未配置的线路，继续使用 GitHub 和镜像。函数仅接受指定的文件名，不代理任意网址。
 
-在支持文件保存接口的浏览器里，「更多下载」下方还提供多线路下载。它只在用户选择保存位置后才请求镜像，不发送账户或来源信息。打包脚本会根据本次离线 ZIP 生成同源的 `offline-4.11.2.6.json`。浏览器每收到 4 MiB 就检查 SHA-256，通过后才写入临时文件。慢速、连接中断、异常范围和内容错误都会尝试下一条线路。请保留网页直到保存完成。取消或关页后不支持跨会话续传，长时间断网时更推荐 Windows 安装器。
+在支持文件保存接口的浏览器里，「更多下载」下方还提供多线路下载。它只在用户选择保存位置后才请求镜像，不发送账户或来源信息。打包脚本会根据本次离线 ZIP 生成同源的 `offline-4.11.2.7.json`。浏览器每收到 4 MiB 就检查 SHA-256，通过后才写入临时文件。慢速、连接中断、异常范围和内容错误都会尝试下一条线路。请保留网页直到保存完成。取消或关页后不支持跨会话续传，长时间断网时更推荐 Windows 安装器。
 
-流量有限时，可只上传四个后室分卷和本版完整离线包，验证这些文件后将 `MIMI_CDN_READY` 设为 `backrooms`。求生 2 的 28 个分卷仍走 GitHub 和镜像。完整包地址包含版本号，每次发布前都必须重新验证，未上传时请先关闭该配置。
+流量有限时，可只上传四个后室分卷和本版主程序、更新补丁及完整离线包，验证这些文件后将 `MIMI_CDN_READY` 设为 `backrooms`。求生 2 的 28 个分卷仍走 GitHub 和镜像。完整包地址包含版本号，每次发布前都必须重新验证，未上传时请先关闭该配置。
 
-当前版本的 34 个 Standard 对象合计约 3.44 GB。已部署过 4.11.2.3 至 4.11.2.5 的桶可复用 32 个不变的分卷，保留三版旧 ZIP 的六个片段后共 40 个对象，约 4.47 GB。单独使用这条只读线路时，按 Workers Free 每天 10 万次请求、每次最多两次 R2 读取估算，31 天约 620 万次读取，低于 R2 Standard 每月 1000 万次免费读取额度。其他项目、管理操作和新版本资源也会占用同一账户的额度。不要公开桶或开启 r2.dev。用量提醒只发通知，[Workers 支出限制](https://developers.cloudflare.com/workers/platform/spend-management/)不覆盖 R2。不能接受超额计费时，请保持 R2 未开通。
+本版 39 个 Standard 对象合计约 4.32 GB。32 个资源分卷不变，保留 4.11.2.3 至 4.11.2.6 的八个片段后共 47 个对象，约 5.68 GB。单独使用这条只读线路时，按 Workers Free 每天 10 万次请求、每次最多三次 R2 读取估算，31 天最多约 930 万次读取，低于 R2 Standard 每月 1000 万次免费读取额度。其他项目、管理操作和新版本资源也会占用同一账户的额度。不要公开桶或开启 r2.dev。用量提醒只发通知，[Workers 支出限制](https://developers.cloudflare.com/workers/platform/spend-management/)不覆盖 R2。不能接受超额计费时，请保持 R2 未开通。
 
-如已配置对象存储和 CDN，将 32 个原始分卷放在 `https://dl.pwpxx.top/releases/download/v4.11/`，完整离线包放在同域名的 `/releases/download/v4.11.2.6/`。先逐个核对 HTTPS、SHA-256、Range 断点续传响应和流量预算，再将 Vercel 环境变量 `MIMI_CDN_READY` 设为 `1` 并重新部署。函数只做 307 跳转，文件流量直接走下载域名。删除该变量并重新部署即可恢复默认路径。
+如已配置对象存储和 CDN，将 32 个原始分卷放在 `https://dl.pwpxx.top/releases/download/v4.11/`，新版主程序、补丁及完整离线包放在同域名的 `/releases/download/v4.11.2.7/`。先逐个核对 HTTPS、SHA-256、Range 断点续传响应和流量预算，再将 Vercel 环境变量 `MIMI_CDN_READY` 设为 `1` 并重新部署。函数只做 307 跳转，文件流量直接走下载域名。删除该变量并重新部署即可恢复默认路径。
 
 ## 界面与许可
 

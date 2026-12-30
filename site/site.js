@@ -82,6 +82,7 @@ addEventListener('resize',() => slide(active,active))
 const screenBox = one('#live')
 const stage = one('.stage')
 const toggleSize = one('.expand')
+const demo = one('.menu-demo')
 const theme = one('.theme')
 const doc = document.documentElement
 let dark = false, inFlight, resting, last, desired
@@ -158,6 +159,12 @@ function enlarge(on) {
   }
 }
 toggleSize.addEventListener('click',()=>enlarge(!expanded))
+demo.addEventListener('click',()=>{
+  if(!ready)return
+  enlarge(true)
+  send({settings:true})
+  frame.focus({preventScroll:true})
+})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded)enlarge(false)})
 one('.showcase').addEventListener('click',e=>{if(expanded&&e.target===e.currentTarget)enlarge(false)})
 addEventListener('message',e=>{
@@ -166,11 +173,16 @@ addEventListener('message',e=>{
   if(d.ready){
     ready=true
     screenBox.classList.add('live')
-    one('.live-note>span').textContent='在线体验 · 不会改动电脑文件'
+    one('.live-note>span').textContent='在线体验 · 不改动电脑文件'
+    demo.hidden=false
     send({night:dark,page:pages[active],expanded})
     return
   }
   if(!ready)return
+  if(['menu','busy','free'].includes(d.settingsView)){
+    stage.classList.toggle('menu-open',d.settingsView==='menu')
+    demo.disabled=d.settingsView==='busy'
+  }
   if(d.close && expanded)enlarge(false)
   if(d.expand)enlarge(!expanded)
   if(typeof d.night==='boolean')changeMode(d.night,true)
@@ -184,7 +196,7 @@ addEventListener('message',e=>{
 setTimeout(()=>{if(!ready)one('.live-note>span').textContent='界面截图 · 体验版加载中'},9500)
 
 const steps = all('.steps button')
-const hints = ['安装器首次启动时的游戏选择引导','同时选择两个游戏，下载量约 3.12 GB','安装完成后点击打开 Mimi-mods']
+const hints = ['安装器首次启动时的游戏选择引导','同时选择两个游戏，下载量约 3.40 GB','安装完成后点击打开 Mimi-mods']
 steps.forEach((step,index) => step.addEventListener('click', () => {
   steps.forEach(s => s.setAttribute('aria-pressed',String(s===step)))
   swap(one('#stepImage'),step.dataset.step,hints[index],1)
