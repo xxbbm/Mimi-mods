@@ -38,19 +38,6 @@ function renderKeys(){
   <div class="between kBottom"><span class="note">请先退出游戏。保存时会自动备份原键位。</span>
   ${B('恢复备份','keyBackup','quiet','undo',dis(!k.backup))}</div></div>`
 }
-function bindingKeyboard(e){
- // Keep numpad digits identifiable even when Num Lock is off. Never pass
- // a browser-specific key name to the native input parser.
- const extra={NumLock:'Num Lock',ScrollLock:'Scroll Lock',Pause:'Pause',NumpadEnter:'回车',
-  NumpadAdd:'小键盘 +',NumpadSubtract:'小键盘 -',NumpadMultiply:'小键盘 *',NumpadDivide:'小键盘 /',NumpadDecimal:'小键盘 .',
-  Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/'};
- if(e.metaKey||e.key==='Meta')return '';
- if(Object.hasOwn(extra,e.code))return extra[e.code];
- if(/^Numpad[0-9]$/.test(e.code))return '小键盘 '+e.code.slice(-1);
- if(/^(Key[A-Z]|Digit[0-9])$/.test(e.code))return e.code.slice(-1);
- const key=codeName(e);
- return Object.values(keyGroups).some(list=>list.includes(key))?key:''
-}
 function editBinding(i){
  if(appBusy||topDialog()||!bindingIds.includes(i))return;
  // Keep the original Crouch keys until the user edits them, so the button
@@ -117,7 +104,7 @@ function editBinding(i){
   if(e.key==='Escape'){
    if(!hold)hold=setTimeout(()=>choose('Esc'),600);
   }else if(e.altKey&&e.key==='F4')closeDialog();
-  else choose(bindingKeyboard(e))
+  else choose(codeName(e))
  };
  modal.keyup=e=>{if(e.key==='Escape'&&hold)closeDialog()};
  modal.chooseWheel=()=>choose('滚轮双向');

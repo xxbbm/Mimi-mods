@@ -40,10 +40,10 @@ try {
     # data or previous launcher install is needed on a developer's machine.
     $menuHash = '0775F43D9F36563CD024C5B1934C2C7BBDBF7979E899DAD589BA253A29F26372'
     if (!$MenuPackage) {
-        $menuName = 'Mimi-menu-art-4.11.2.9.zip'
+        $menuName = 'Mimi-menu-art-4.11.2.10.zip'
         $MenuPackage = Join-Path $PSScriptRoot ".cache\$menuName"
         if (!(Test-Path -LiteralPath $MenuPackage)) {
-            $url = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/$menuName"
+            $url = "https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/$menuName"
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$MenuPackage.tmp" -TimeoutSec 900
             Verify-File "$MenuPackage.tmp" $menuHash
@@ -51,7 +51,7 @@ try {
         }
     }
     Verify-File $MenuPackage $menuHash
-    Verify-File 'resources\backrooms.tsv' 'B361E337BAE9E613B97602FDAEA2C9B2DC07C035894058FE2B415027AAA89CE2'
+    Verify-File 'resources\backrooms.tsv' '8255586370E61528368BCF758B12B1D35F8927F4AAB602BEB4DCFCBB5495F5E3'
     if (!$ClientPackage) {
         $ClientPackage = Join-Path $PSScriptRoot '.cache\client.zip'
         if (!(Test-Path -LiteralPath $ClientPackage)) {

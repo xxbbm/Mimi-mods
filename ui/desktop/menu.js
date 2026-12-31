@@ -35,7 +35,7 @@ async function openMenuSettings(){
   if(hint){
    const stock=ids.filter(i=>state.stock.includes(keys[i]));
    hint.textContent=error||(editing!==-1?'按下新键，按 Esc 取消录入。':stock.length?
-    stock.map(i=>keys[i]).join(' / ')+' 也是游戏默认键，可能同时触发。':'点击要修改的动作，再按一个键盘按键。');
+    stock.map(i=>keys[i]).join(' / ')+(state.mapped?' 已绑定游戏操作，可能同时触发。':' 也是游戏默认键，可能同时触发。'):'点击要修改的动作，再按一个键盘按键。');
    hint.classList.toggle('warn',!!error||(editing===-1&&stock.length>0))
   }
   ranges.forEach((input,i)=>{
@@ -47,7 +47,7 @@ async function openMenuSettings(){
  }
  function receive(e){
   if(e.key==='Escape'){editing=-1;refresh();return}
-  const key=bindingKeyboard(e);
+  const key=codeName(e);
   if(key==='F1'&&editing!==9){refresh('F1 只用于房间管理。');return}
   if(key==='M'&&editing!==0){refresh('M 只用于后室导航。');return}
   if(!state.allowed.includes(key)){refresh('不支持这个键，请换一个。');return}

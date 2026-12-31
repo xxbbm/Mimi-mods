@@ -2,6 +2,7 @@
 -- current world. ClientRestart and possession changes may occur mid-frame.
 local H=require("UEHelpers")
 local Gate = require("MimiTravel")
+local GameInput = require("MimiInput")
 local function log(s) print("[Gaia] "..s.."\n") end
 local function ok(a) return a and a:IsValid() end
 local function v(x,y,z) return {X=x,Y=y,Z=z} end
@@ -431,7 +432,7 @@ do
   end
   return bindings
  end
- function controls.read()
+ function controls.read(initializing)
   local linked=controls.shared("ETBGuideReady")==1
   local data=linked and read(path,2049)
   local bindings=parse(data) or (linked and parse(read(path..".bak",2049)))
@@ -443,6 +444,10 @@ do
    if c=="" or (c=="T" and not oldReload:match("^T\r?\nkeymap=2%s*$")) then c="R" end
    bindings={panel="B",fire="LeftMouseButton",reload=c and c~=" " and options:find(c,1,true) and c or "R",inspect="Y"}
   end
+  local mapped=not initializing and GameInput.mappings()
+  local effective=GameInput.reload(mapped,bindings.reload,bindings)
+  controls.noReload=not effective
+  if effective then bindings.reload=effective end
   if panelKey~=bindings.panel or fireKey~=bindings.fire or key~=bindings.reload or inspectKey~=bindings.inspect then
    for _,n in ipairs({panelKey,key,inspectKey,bindings.panel,bindings.reload,bindings.inspect}) do
     S[n]=nil S[n.."time"]=nil
@@ -454,7 +459,7 @@ do
  controls.shared("ETBGaiaPanelOpen",false)
  controls.shared("ETBGaiaPanelRequested",false)
  controls.shared("ETBGaiaReady",1)
- controls.read()
+ controls.read(true)
 end
 local function inputFunc(name)
  local fn,why=package.loadlib(dir.."GaiaInput.dll",name)
@@ -3742,16 +3747,8 @@ local function typing(refresh)
  local now=os.clock()
  if not refresh and S.chatTime and now-S.chatTime<.04 then return S.chat end
  S.chatTime=now S.chat=false
- for _,w in ipairs(FindAllOf("WB_RdYmCustonChat_C") or {}) do
-  local world=ok(w) and w:GetWorld()
-  if world and ok(world) and world:GetAddress()==S.level and (w:IsInViewport() or ok(w:GetParent())) then
-   local owner=w:GetOwningPlayer()
-   if not ok(owner) or owner:GetAddress()==S.controller then
-    if w:HasKeyboardFocus() or w:HasFocusedDescendants() then
-     normalInput() S.pendingB=nil S.typing=true S.chat=true return true
-    end
-   end
-  end
+ if GameInput.blocked(S.level,S.controller) then
+  normalInput() S.pendingB=nil S.typing=true S.chat=true return true
  end
  return false
 end
@@ -4587,6 +4584,9 @@ local function tick()
    S.retry=clock+.45
   end
   S.parked=nil S.stable=nil S.concealed=nil S.viewDue=nil S.pendingB=nil
+  -- The native Controls screen can rebind Inventory without opening Mimi.
+  -- Resolve the current reload key before latching held keys on resume.
+  controls.read()
   latchKeys()
  end
 
@@ -4624,7 +4624,7 @@ local function tick()
  if S.block or (S.bufferShot and (clock<S.bufferShot-.18 or clock>S.bufferShot+.14)) then S.bufferShot=nil end
  if not hold then S.block=false end
  if not S.block then
-  local request=edge(key)
+  local request=not controls.noReload and edge(key)
   local inspect=edge(inspectKey)
   -- A chat widget can appear between periodic scans. Check fresh presses,
   -- never once per frame while either trigger is held.

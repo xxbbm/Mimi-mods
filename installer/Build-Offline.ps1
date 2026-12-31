@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $volumes=(Resolve-Path -LiteralPath $Volumes).Path
-$version='4.11.2.9'
+$version='4.11.2.10'
 $repo=Split-Path -Parent $PSScriptRoot
 $bin=Join-Path $repo 'bin'
 $utf8=[Text.UTF8Encoding]::new($true)

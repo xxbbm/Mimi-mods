@@ -2,11 +2,19 @@
 
 > **请勿商用。** 含新版界面的 Mimi-mods 仅供非商业使用。可按[非商业许可](LICENSE)学习、修改和分享。分发时请保留署名和许可声明。此前按 MIT 发布的代码及第三方组件的许可见[下方说明](#源码来源与许可)。
 
-[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.9)　·　[备用官网](https://mimi-mods.vercel.app/)
+[**下载 Windows 安装器**](https://mimi.pwpxx.top/Mimi-mods-Setup.exe)　·　[官网与图文教程](https://mimi.pwpxx.top/)　·　[GitHub 发行版](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11.2.10)　·　[备用官网](https://mimi-mods.vercel.app/)
 
 在一个 Windows 窗口里管理《逃离后室》和《求生之路 2》的模组、按键、手柄和按键宏。可以在[官网](https://mimi.pwpxx.top/)直接点选卡片、打开工具、切换配色。网页体验不会修改本机游戏文件。
 
-## 4.11.2.9 修复滚轮双向下蹲
+## 4.11.2.10 后室导航与菜单更新
+
+后室导航减少重复扫描，分开处理目标查询和路线计算。按 M 切换目标、查看路线和控制解谜提示，操作方式不变。
+
+打开背包、输入存档名或聊天时，菜单和武器不再误触。背包键与换弹键相同时，游戏保留背包键，按 B 查看本局换弹键。可在商店中点「换弹」自行改键。小窗口下调整菜单大小也更直观。
+
+滚轮宏可以正常保存和录制，中键按住时长仍可单独设置。旧配置会保留原来的开火和换弹设置。
+
+### 多键绑定与滚轮下蹲
 
 退出游戏，在「按键」中选一个动作，连续按下想用的键，最后点「确认保存」。全部 27 个键鼠动作都能绑定多个按键，每个键可独立触发。添加新键会保留原键，点键名旁的 × 可单独移除。要全部重选，点「清空」后再添加。
 
@@ -26,6 +34,10 @@
 
 这三项共用一个靠左上角的菜单，选中一项时会联动选择，打开后可以用鼠标切换。更好的聊天可独立安装，平时自动收起。退出游戏后在启动器左上角打开 **MM → 游戏内设置**，可修改三个快捷键、菜单大小和聊天框宽高。普通游戏操作在「按键」里改。
 
+**本地修订版的按键行为**　输入存档名时，菜单快捷键会暂停。打开背包期间，点击物品不会开枪，模组菜单也不会覆盖背包。如果背包与换弹共用一个单键，背包保留原键，商店会显示本局临时换弹键。默认先尝试 T，已被占用就继续查找空闲键。没有合适按键时请在商店点击「换弹」自行设置。临时选择不会写入游戏按键文件。在游戏原生设置里改动背包键后，返回关卡就会刷新换弹键。
+
+录制或添加滚轮动作时，每次滚动记为一步，无需填写按住时间。要调整两次滚动的间隔，可在中间插入「等待」。按下滚轮中键仍按普通鼠标键处理。
+
 修正了部分开镜命中、实体识别、幻影击倒队友及跨地图导航的问题。画像解谜增加顺序提示。导航小地图只反映已探测的附近区域，关卡机关、隧道和移动物体请以游戏画面为准。
 
 [加入 QQ 交流群](https://qm.qq.com/q/bkAeZlsJB8) · [在爱发电支持作者](https://afdian.com/a/hook0)
@@ -40,7 +52,7 @@
 
 ## 4.11.2.5 修复 Steam 目录链接导致的卸载失败
 
-如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.9-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
+如果旧版提示「文件夹或文件含链接」，请完全退出启动器，下载[更新补丁](https://mimi.pwpxx.top/Mimi-mods-4.11.2.10-Backrooms-Patch.zip)，把解压出的 `Mimi-mods.exe` 复制到原安装文件夹，替换同名文件。保留已有的 `.pack`，从原目录打开新版再卸载。
 
 Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实际有安装记录的游戏路径。没有安装记录的游戏会跳过。游戏内部的文件、备份与模组目录仍会检查链接，无法核实的旧版已还原备份会保留。不要手动删除游戏文件夹或改动 Steam 链接。
 
@@ -68,10 +80,10 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 | 使用情况 | 下载 |
 | --- | --- |
-| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-Setup.exe) |
-| 只玩后室，想一次下完后离线装 | [后室完整包，约 625 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Backrooms-Offline.zip) |
-| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 294 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Backrooms-Patch.zip) |
-| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 109 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods-4.11.2.9-Report-Only.zip) |
+| 第一次安装，或还想选装求生之路 2 | [Windows 安装器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-mods-Setup.exe) |
+| 只玩后室，想一次下完后离线装 | [后室完整包，约 625 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-mods-4.11.2.10-Backrooms-Offline.zip) |
+| 已有 `Mimi-4.11-backrooms.pack` | [更新补丁，约 294 MB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-mods-4.11.2.10-Backrooms-Patch.zip) |
+| 仍有联机闪退，想检查本机报错 | [联机排查工具，约 109 KB](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-mods-4.11.2.10-Report-Only.zip) |
 
 完整包和补丁已附带排查工具。解压后请先阅读「使用说明」。如果需要反馈，请在检查本机生成的摘要后，只分享文本和出错步骤。请勿发送账号、存档或转储文件。工具不会自动上传资料。多人游戏仍需要网络和游戏本体。
 
@@ -83,9 +95,9 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 **后面再装求生也可以。** 在启动器里点「求生 2」→「下载模组包」，确认后即可补装。也可以重新打开安装器，选择原目录再勾选。
 
-安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/SHA256SUMS.txt)。
+安装器和启动器补装功能会在下载资源前对 GitHub 和备用线路进行小范围测速，优先选择响应快的线路。连接失败、长时间过慢或文件损坏会自动尝试其他线路。备用线路见[下载说明](installer/README.md)，每卷都按程序内置的 SHA-256 校验。下载中断后，请保留未完成的文件，选择同一个安装位置继续。安装器未做代码签名，可核对[文件校验值](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/SHA256SUMS.txt)。
 
-**离线安装**　请取用 [4.11.2.9 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
+**离线安装**　请取用 [4.11.2.10 启动器](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-mods.exe)和 [4.11 资源分卷](https://github.com/xxbbm/Mimi-mods/releases/tag/v4.11)。将 `Mimi-mods.exe` 和 `backrooms-01.bin` 至 `backrooms-04.bin`，放在安装器旁的 `Mimi-mods-files` 文件夹。选装求生 2 时再放入 `l4d2-01.bin` 至 `l4d2-28.bin`。安装器只会下载缺失或校验失败的文件。
 
 [新版界面](ui)用 WPF 承载 WebView2，界面与图片都内置在程序里。缺少 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)时会启用兼容界面。使用 `Mimi-mods.exe --classic` 也可以主动打开兼容界面。
 
@@ -111,7 +123,7 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 
 ## 已有本地文件时怎么用
 
-**编译前需要对应的界面素材。** 首次构建会自动获取并校验 [开发者素材包](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.9/Mimi-menu-art-4.11.2.9.zip)。离线构建可传入 `-MenuPackage`，详见[游戏菜单构建](resources/menus/public/README.md)。 已有 4.11 配套文件时，将编译出的 `Mimi-mods.exe` 放在它们旁边即可。请保留配套文件的原名。
+**编译前需要对应的界面素材。** 首次构建会自动获取并校验 [开发者素材包](https://github.com/xxbbm/Mimi-mods/releases/download/v4.11.2.10/Mimi-menu-art-4.11.2.10.zip)。离线构建可传入 `-MenuPackage`，详见[游戏菜单构建](resources/menus/public/README.md)。 已有 4.11 配套文件时，将编译出的 `Mimi-mods.exe` 放在它们旁边即可。请保留配套文件的原名。
 
 | 本地文件 | 可用功能 |
 | --- | --- |
@@ -141,9 +153,12 @@ Steam 库或游戏文件夹使用本机目录联接时，确认窗口展示实�
 ```powershell
 .\build.ps1 -Test
 .\build.ps1 -DesktopTest -Screenshots .cache\screens
+node tests/MacroInterface.mjs
 ```
 
 测试包括模拟输入、宏录制与回放、按键配置的写入和恢复、路径检查、同名文件保护、4.11 脚本校验、兼容界面的四个页面。`-DesktopTest` 需要 WebView2 运行时，检查新版六个页面、日夜切换、本地按键恢复、映射与宏保存、教程回放、语言切换和更新提示。运行前请退出游戏。测试使用临时目录，不写入实际游戏目录。
+
+最后一条命令用 Node.js 检查桌面版与网页版的宏校验规则。构建后也可在安装了 lupa 的 Python 环境中运行 `python tests/TravelTests.py`，检查打包脚本的跳图、输入焦点、按键迁移和菜单缩放。
 
 将 `bin\LauncherTests.exe` 复制到资源所在的临时文件夹，可用 `--base-only` 验证仅后室安装，用 `--pack-only` 验证两个独立包或原版整包，用 `--paired` 验证原版程序及整包。加上 `--all-files` 会逐项读取并校验文件，无需运行游戏或第三方插件。测试还会在临时游戏目录检查安装与回滚。
 

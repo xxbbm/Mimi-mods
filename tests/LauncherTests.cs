@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -266,8 +267,8 @@ internal static class LauncherTests
         File.WriteAllText(controls+".bak","older backup");
         File.WriteAllText(theme,"night\r\nreduced=1\r\n");
         state=load();
-        Verify(state.GuideReady && state.Keys[9]=="F1" && state.Keys[6]=="R" && state.Keys[7]=="T" &&
-            state.Sizes.SequenceEqual(new[]{100,100,100}),"legacy menu entries and flags");
+        Verify(state.GuideReady && state.Keys[9]=="F1" && state.Keys[6]=="LeftMouseButton" && state.Keys[7]=="R" &&
+            state.Sizes.SequenceEqual(new[]{100,100,100}),"effective legacy keys match both Lua readers");
         foreach(var blocked in new[]{"F3","Insert","LeftMouseButton","M","R","N","Two","Unknown","F13",null})
             MustReject(()=>state.Save(new[]{blocked,"N","G"},sizes),"blocked room shortcut");
         MustReject(()=>state.Save(new[]{"F6","F1","G"},sizes),"room key reserved even if room rebound");
@@ -284,7 +285,8 @@ internal static class LauncherTests
         MustReject(()=>state.Save(shortcuts,sizes),"stale size snapshot");
         state=load();
         state.Save(shortcuts,sizes);
-        string expected=legacy.Replace("menu=Home","menu=N").Replace("panel=J","panel=G")+"room=F6\nkeymap=2\n";
+        string expected=legacy.Replace("menu=Home","menu=N").Replace("panel=J","panel=G")
+            .Replace("fire=R","fire=LeftMouseButton").Replace("reload=T","reload=R")+"room=F6\nkeymap=2\n";
         Verify(File.ReadAllBytes(controls).SequenceEqual(Encoding.UTF8.GetBytes(expected)) &&
             File.ReadAllText(controls+".bak")=="older backup","canonical LF menu, preserved seven hidden controls and backup");
         MustReject(()=>state.Save(defaults,sizes),"stale shortcut snapshot");
@@ -313,7 +315,35 @@ internal static class LauncherTests
             Verify(File.ReadAllText(controls)==invalid,"unknown controls preserved");
         }
         File.WriteAllText(controls,legacy+"keymap=2\n");
-        Verify(load().Keys[9]=="F1","pre-room keymap=2");
+        Verify(load().Keys[9]=="F1" && load().Keys[6]=="R" && load().Keys[7]=="T","explicit keymap=2 keeps R and T");
+        File.WriteAllText(controls,legacy.Replace("fire=R","fire=LeftMouseButton").Replace("up=L","up=R"));
+        Verify(load().Keys[7]=="T","do not steal R from a legacy binding");
+        File.Delete(controls);
+        File.Delete(theme);
+        File.WriteAllText(controls+".bak",expected);
+        File.WriteAllText(theme+".bak","night\nreduced=1\nmenuScale=90\nchatWidth=120\nchatHeight=100\n");
+        state=load();
+        Verify(state.Keys[9]=="F6"&&state.Keys[0]=="N"&&state.Sizes.SequenceEqual(new[]{90,120,100}),
+            "menu uses game backups when main files are missing");
+        File.WriteAllText(controls+".bak",expected.Replace("room=F6","room=F7"));
+        MustReject(()=>state.Save(defaults,sizes),"changed fallback shortcut file");
+        state=load();
+        File.WriteAllText(theme+".bak","day\nreduced=0\n");
+        MustReject(()=>state.Save(defaults,sizes),"changed fallback preferences");
+        Verify(!File.Exists(controls)&&!File.Exists(theme),"no stale file created");
+        File.Delete(controls+".bak");
+        string oldGuide=Path.Combine(guide,"GuideKey.ini");
+        string oldReload=Path.Combine(Directory.CreateDirectory(Path.Combine(mods,@"GaiaRifle\Scripts")).FullName,"reload.ini");
+        File.WriteAllText(oldGuide,"HOME\r\n");
+        File.WriteAllText(oldReload,"T\r\nkeymap=2\r\n");
+        state=load();
+        Verify(state.Keys[0]=="Home"&&state.Keys[7]=="T","separate navigation and reload profiles");
+        File.WriteAllText(oldReload,"T\n");
+        MustReject(()=>state.Save(shortcuts,sizes),"standalone reload changed while editor open");
+        state=load();
+        state.Save(shortcuts,sizes);
+        Verify(load().Keys[7]=="R"&&File.ReadAllText(oldGuide)=="HOME\r\n"&&File.ReadAllText(oldReload)=="T\n"&&
+            File.ReadAllText(theme+".bak")=="day\nreduced=0\n","standalone upgrade preserves old files and effective R");
         foreach(string invalid in new[]{"day\n","night\nreduced=1\nunknown=1\n","custom\nreduced=0\n",
             "night\nreduced=1\nmenuScale=200\nchatWidth=100\nchatHeight=100\n"})
         {
@@ -333,6 +363,15 @@ internal static class LauncherTests
             Verify(Package.Owners(new[] { key }).SetEquals(Package.MenuGroup.Concat(new[] { "UE4SS", "Interpose" })),
                 "menu dependencies " + key);
         Verify(Package.Owners(new[] { "chat" }).SetEquals(new[] { "chat", "UE4SS", "Interpose" }), "independent chat");
+        foreach (var prior in new Dictionary<string,string> {
+            { "ETBGuide", "DD52D4E658CD0033DBB1FCE503EBA7B3258B66454DB99D0E673F5ACB3C6F0372" },
+            { "GaiaRifle", "4C449D7B9C786A3D446052072065E574577EBF4D7B0E937AC10ECE73FFA9E0FF" },
+            { "MMSHost", "A435FAF4AB40B110162AC1D44DFC2AFE92C0F2C0634D92BCC19FC3D13C047F51" }
+        })
+        {
+            var script = Package.Files["Binaries/Win64/ue4ss/Mods/" + prior.Key + "/Scripts/main.lua"];
+            Verify(script.Hash != prior.Value && script.Known.Contains(prior.Value), "upgrade prior MM script " + prior.Key);
+        }
         foreach (
             var name in new[]
             {
@@ -546,6 +585,9 @@ internal static class LauncherTests
         Directory.CreateDirectory(root);
         try
         {
+            // TEMP can use a short path. Resolve it as the launcher does
+            // before validating any child path against the fixture root.
+            root = GamePath.Physical(root);
             Package.Load();
             TestKeys(root);
             TestMenuSettings(root);

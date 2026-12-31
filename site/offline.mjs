@@ -1,6 +1,6 @@
 // Optional desktop-browser download. The ordinary link always stays usable.
 // The signed-in session, cookies and referring page are never sent to a mirror.
-export const version = '4.11.2.9'
+export const version = '4.11.2.10'
 export const file = 'Mimi-mods-' + version + '-Backrooms-Offline.zip'
 const source = 'https://github.com/xxbbm/Mimi-mods/releases/download/v' + version + '/' + file
 // Only hosts that serve cross-origin byte ranges AND expose Content-Range.

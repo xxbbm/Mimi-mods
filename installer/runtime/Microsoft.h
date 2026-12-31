@@ -44,7 +44,7 @@ static Outcome fetchRuntime(Transfer *t) {
     DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
     BYTE bytes[65536];
     if(t->cancelled)return CANCELLED;
-    session=WinHttpOpen(L"Mimi-mods-Setup/4.11.2.9",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    session=WinHttpOpen(L"Mimi-mods-Setup/4.11.2.10",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     if(!session)goto finish;
     if(!WinHttpSetTimeouts(session,6000,10000,12000,20000))goto finish;

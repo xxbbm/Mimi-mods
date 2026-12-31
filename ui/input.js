@@ -6,19 +6,30 @@ const keyGroups={
  '功能键':Array.from({length:12},(_,i)=>'F'+(i+1)),'符号':['~','-','=','[',']','\\',';',"'",',','.','/'],
  '小键盘':Array.from('0123456789+-*/.',s=>'小键盘 '+s)
 };
+// Use the physical key for shortcuts too. With Shift or Num Lock off, e.key
+// may be a symbol or navigation label the native VK parser cannot read.
 function codeName(e){
  const map={Space:'空格',Enter:'回车',Backspace:'退格',Escape:'Esc',ShiftLeft:'左 Shift',ShiftRight:'右 Shift',ControlLeft:'左 Ctrl',ControlRight:'右 Ctrl',AltLeft:'左 Alt',AltRight:'右 Alt',CapsLock:'大写锁定',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',PageDown:'Page Down',PageUp:'Page Up',Backquote:'~'};
- if(e.metaKey||e.key==='Meta'||e.key==='Unidentified'||e.key==='Process')return '';
- return map[e.code]||(/^(Key|Digit)/.test(e.code)?e.code.replace(/^(Key|Digit)/,''):/^Numpad/.test(e.code)?'小键盘 '+e.key:(e.key?.length===1?e.key.toUpperCase():e.key||''))
+ const extra={NumLock:'Num Lock',ScrollLock:'Scroll Lock',Pause:'Pause',NumpadEnter:'回车',
+  NumpadAdd:'小键盘 +',NumpadSubtract:'小键盘 -',NumpadMultiply:'小键盘 *',NumpadDivide:'小键盘 /',NumpadDecimal:'小键盘 .',
+  Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/'};
+ if(e.metaKey||e.key==='Meta')return '';
+ if(Object.hasOwn(extra,e.code))return extra[e.code];
+ if(/^Numpad[0-9]$/.test(e.code))return '小键盘 '+e.code.slice(-1);
+ if(/^(Key[A-Z]|Digit[0-9])$/.test(e.code))return e.code.slice(-1);
+ if(e.key==='Unidentified'||e.key==='Process')return '';
+ const key=map[e.code]||(e.key?.length===1?e.key.toUpperCase():e.key||'');
+ return Object.values(keyGroups).some(list=>list.includes(key))?key:''
 }
 function modifiers(ev){return [ev.ctrlKey?'Ctrl':'',ev.shiftKey?'Shift':'',ev.altKey?'Alt':''].filter(Boolean)}
 function chord(main,mods=[]){return [...mods,main].join(' + ')}
 function keyCapture(title,callback,opts={}){
  const choices=opts.choices||['空格','E','F','鼠标左键','鼠标右键','滚轮向上'];
  const accept=(v,ev={})=>{
-  if(!v)return;
+  if(!v){toast('不支持这个键，请换一个。',true);return}
   if((opts.trigger||opts.macro)&&(v==='F12'||v==='Esc')){toast('F12 为紧急停用键，Esc 用于取消。',true);return}
   if(opts.trigger&&['滚轮向上','滚轮向下','滚轮双向'].includes(v)){toast('请选择键盘或鼠标按键作为触发键。',true);return}
+  if(opts.macro&&opts.single&&isWheelStep(v)){toast('滚轮只能用于点击动作。',true);return}
   if(opts.trigger&&/ (Alt|Shift|Ctrl)$/.test(v)){toast('请按下主键。',true);return}
   const mods=opts.single||/ (Alt|Shift|Ctrl)$/.test(v)?[]:modifiers(ev);
   closeDialog(true);callback(chord(v,mods))
@@ -39,7 +50,7 @@ function keyCapture(title,callback,opts={}){
   e.preventDefault();const key=['鼠标左键','滚轮按下','鼠标右键','鼠标侧键 1','鼠标侧键 2'][e.button];if(!key)return;
   area.setPointerCapture?.(e.pointerId);area.onpointerup=end=>{end.preventDefault();area.onpointerup=null;accept(key,e)}
  };
- area.addEventListener('wheel',e=>{e.preventDefault();accept(e.deltaY<0?'滚轮向上':'滚轮向下',e)},{passive:false});
+ area.addEventListener('wheel',e=>{e.preventDefault();if(e.deltaY)accept(e.deltaY<0?'滚轮向上':'滚轮向下',e)},{passive:false});
  modal.combo=()=>accept('E + 鼠标左键');return modal
 }
 actions.capturePick=i=>topDialog()?.choose?.(i);actions.comboE=()=>topDialog()?.combo?.();

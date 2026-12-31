@@ -7,7 +7,7 @@ function savePad(enable){
  const p=S.pad;if(enable&&p.enabled){p.enabled=false;renderPad(false);toast('映射已停止，可以继续编辑。');return true}
  if(enable&&!p.maps[p.dir].some(Boolean)){toast('请先绑定至少一个按键。',true);return false}
  if(enable&&!p.dir&&!p.driver){driverPanel();return false}
- if(enable&&S.macro.active&&p.maps[p.dir].some(k=>k==='F12'||S.macro.saved.some(m=>m.on&&m.trigger===k&&k))){
+ if(enable&&S.macro.active&&S.macro.saved.some(m=>m.on&&macroPadConflict(m,p))){
    info('触发键冲突','<p>手柄映射和已启用的宏使用了同一个按键，请修改绑定或先停用宏。</p>');return false}
  p.saved=copy(p.maps);p.dirty=false;if(enable)p.enabled=true;
  renderPad(false);toast(enable?'已演示启用映射，不发送真实输入。':'两个方向的绑定已在本次预览中保存。');return true

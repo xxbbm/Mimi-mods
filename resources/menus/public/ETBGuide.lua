@@ -2,6 +2,7 @@
 -- Local-only route markers. No save, network or progression edits.
 local H=require("UEHelpers")
 local Gate = require("MimiTravel")
+local GameInput = require("MimiInput")
 local function log(s) print("[ETBGuide] "..tostring(s).."\n") end
 local function valid(a) return a and a:IsValid() end
 local function alive(a)
@@ -1098,10 +1099,11 @@ local function search(origin,target,repair)
   path.interim=true path.hint="沿路前进" path.entry=true path.winterLeg=winter
   return path
  end
+ local weight=winter and 1.51 or (S.map=="Level0" and not repair) and 1.46 or 1.23
  local function add(p,x,y,cost,parent,dir,id)
   local h=dist(p,target)
   best[id]=cost
-  push({p=p,x=x,y=y,g=cost,f=cost+(winter and 1.51 or (S.map=="Level0" and not repair) and 1.46 or 1.23)*h,h=h,prev=parent,dir=dir,id=id,depth=parent and parent.depth+1 or 0})
+  push({p=p,x=x,y=y,g=cost,f=cost+weight*h,h=h,prev=parent,dir=dir,id=id,depth=parent and parent.depth+1 or 0})
  end
  add(origin,0,0,0,nil,nil,0)
  -- A closing gate, a moving pawn or a floor trace which arrives late can
@@ -1158,8 +1160,15 @@ local function search(origin,target,repair)
 
  return function()
   Route.check(state)
-  local deadline=os.clock()+.00085
-  local budget=S.friend and 12 or 16
+  -- With fewer frame callbacks a long initial search can otherwise take
+  -- many seconds. Allow one more millisecond only on a light frame, never
+  -- while following a player, drawing a live line or repairing an edge.
+  local now=os.clock()
+  local extra=not repair and not S.friend and not S.live and not S.row and
+      S.frameGap and S.frameGap>=.013 and S.frameGap<=.04 and now-S.stepStart<.0009
+  local deadline=now+(extra and .00165 or .00085)
+  -- Charge the slice for physics, not for closed neighbours or cached misses.
+  local budget=S.friend and 12 or extra and 32 or 16
   if watch and retryEdge() then
    if os.clock()>=deadline then return false end
    budget=budget-1
@@ -1179,7 +1188,7 @@ local function search(origin,target,repair)
     until not closed[cur.id] and best[cur.id]==cur.g
     closed[cur.id]=true count=count+1 first=1
     if count>(repair and 640 or 4200) then return true,segment(true) end
-    local left=dist(cur.p,target)
+    local left=cur.h
     if pass and left<150 and cur.prev and walkable(cur.p,target) then
      local path=chain(cur)
      path.entry=true path.interim=true path.winterLeg=pass path.hint=passHint
@@ -1224,12 +1233,12 @@ local function search(origin,target,repair)
    end
    for i=first,8 do
     if budget<=0 or (i>first and os.clock()>=deadline) then first=i return false end
-    budget=budget-1
     local dir=dirs[i]
     local x,y=cur.x+dir[1],cur.y+dir[2]
     local k=key(x,y,cur.p.Z)
     local p=ground[k]
     if p==nil then
+     budget=budget-1
      local q=v(origin.X+x*cell,origin.Y+y*cell,cur.p.Z)
      p=hit(dz(q,46),dz(q,-47),true)
      if not Route.inCave() then ground[k]=p or false end
@@ -1238,10 +1247,13 @@ local function search(origin,target,repair)
      local id=key(x,y,p.Z)
      if not closed[id] then
       local cost=cur.g+dist(cur.p,p)+((cur.dir and cur.dir~=i) and 7 or 0)
-      if cost<(best[id] or math.huge) and Route.caveEdge(cur.p,p) then
-       add(p,x,y,cost,cur,i,id)
-      elseif watch and cost<(best[id] or math.huge) then
-       remember(cur,k,x,y,i)
+      if cost<(best[id] or math.huge) then
+       budget=budget-1
+       if Route.caveEdge(cur.p,p) then
+        add(p,x,y,cost,cur,i,id)
+       elseif watch then
+        remember(cur,k,x,y,i)
+       end
       end
      end
     elseif watch then
@@ -1670,11 +1682,19 @@ local function runnerFloor(pos,remote,pawn)
 end
 local function glide(pos)
  if not S.live or not inWorld(S.segments[1]) or not S.base or not S.glideFrom then return end
+ local before=S
  local p=pos or S.pawn:K2_GetActorLocation()
  if not Route.point(p) then stopPlan() hide(0) S.base=nil return end
- if S.pendingMarks and dist(p,S.glideFrom)<165 then Route.flush() end
+ if S.pendingMarks and dist(p,S.glideFrom)<165 then
+  Route.flush()
+  if before~=S or not S.live or not S.base or not S.glideFrom then return end
+ end
  if (p.X-S.glideFrom.X)^2+(p.Y-S.glideFrom.Y)^2<(S.friend and 16 or 4) and
     math.abs(p.Z-S.base.Z)<=(S.height or 88)+32 then return end
+ -- A stationary marker needs no sweeps. Refresh the roster immediately
+ -- before moving, never keep peer UObject references between passes.
+ refreshTeam()
+ if before~=S or not S.ignored then return end
  local a,state=runnerFloor(p,false,S.pawn)
  if state=="hold" then return end
  if not a or state=="reset" then
@@ -2330,7 +2350,7 @@ tab="89504E470D0A1A0A0000000D494844520000004A00000028080600000059EC6C20000000017
   row(d,"actions",336,148,.122)
   icon("rect",22,0,402,1,line)
   if S.confirm or S.capture then
-   local msg=S.confirm and (S.confirm=="reset" and "恢复全部默认按键？" or "与游戏默认按键重合") or "请按要指定的按键"
+   local msg=S.confirm and (S.confirm=="reset" and "恢复全部默认按键？" or "与游戏按键重合") or "请按要指定的按键"
    txt(23,13,356,15,msg,bright)
    if S.confirm and S.confirm~="reset" then keycap(339,10,74,33,U.key(S.confirm),true) end
    txt(23,54,399,13,S.note or (S.capture and "支持字母、数字、符号和功能键" or "确认后生效"),S.note and accent or mid)
@@ -2561,14 +2581,7 @@ function U.chat(period)
  if Gate.busy() then return true end
  if period and now<(S.chatDue or 0) then return S.chatFocused end
  S.chatDue=now+math.min(period or 0,.08)
- S.chatFocused=false
- for _,w in ipairs(FindAllOf("WB_RdYmCustonChat_C") or {}) do
-  if valid(w) then
-   local world=w:GetWorld()
-   if valid(world) and world:GetAddress()==S.worldId and
-      (w:HasKeyboardFocus() or w:HasFocusedDescendants()) then S.chatFocused=true break end
-  end
- end
+ S.chatFocused=GameInput.blocked(S.worldId,Gate.controller)
  return S.chatFocused
 end
 function U.loading()
@@ -2701,7 +2714,10 @@ function U.choose(k,confirmed)
   end
  end
  if S.note then menu() return end
- if not confirmed and U.stock[k] and k~=U.value[S.edit] then S.confirm=k menu() return end
+ if not confirmed and k~=U.value[S.edit] and k~="LeftMouseButton" then
+  local mapped=GameInput.mappings()
+  if (mapped and mapped.used or U.stock)[k] then S.confirm=k menu() return end
+ end
  local values={}
  for i,v in ipairs(U.value) do values[i]=v end
  values[S.edit]=k
@@ -3802,6 +3818,32 @@ local function specialTargets(pos,targets)
  return true
 end
 
+-- Cache string parsing only. Actor availability is scoped to the current
+-- world and still rechecked when a streamed exit appears.
+Route.exitInfo={}
+Route.exitTypes={}
+for _,path in ipairs(exits) do
+ local folder,name=path:match("^(.*)/([^/]+)$")
+ local cls="BP_"..name
+ local ref="/Game/"..folder.."/"..cls.."."..cls.."_C"
+ Route.exitInfo[path]={name=name,cls=cls,ref=ref,rank=path:find("Checkpoint") and 3 or (path:find("Game/") and 2 or 1)}
+ Route.exitTypes[ref]=cls.."_C"
+end
+function Route.classKnown(ref)
+ local state=S
+ local cls=Route.exitTypes[ref]
+ -- A failed full-path lookup walks the object array on this UE4SS build.
+ -- Probe generic exits by short name first. Always resolve the exact path
+ -- for positive matches, map-specific stages and streaming portals.
+ if cls then
+  local ok,list=pcall(FindAllOf,cls)
+  Route.check(state)
+  if ok and (not list or (type(list)=="table" and not next(list))) then return false end
+ end
+ local found=valid(StaticFindObject(ref)) or false
+ Route.check(state)
+ return found
+end
 local function scan(pos)
  local state=S
  if not Route.point(pos) then return end
@@ -3810,15 +3852,21 @@ local function scan(pos)
  S.checked=false
  local seen={}
  local function find(path,priority)
-  local folder,name=path:match("^(.*)/([^/]+)$")
-  local cls="BP_"..name
-  local ref="/Game/"..folder.."/"..cls.."."..cls.."_C"
+  local info=Route.exitInfo[path]
+  local folder,name,cls,ref
+  if info then
+   name,cls,ref=info.name,info.cls,info.ref
+  else
+   folder,name=path:match("^(.*)/([^/]+)$")
+   cls="BP_"..name
+   ref="/Game/"..folder.."/"..cls.."."..cls.."_C"
+  end
   S.known=S.known or {}
   if S.known[ref]==nil then
    if S.checked then return end
    -- Finish cold high-priority item types before admitting another exit.
    if S.findTick==S.tick and S.findCount>=2 then S.checked=true return end
-   S.checked=true S.known[ref]=valid(StaticFindObject(ref)) or false
+   S.checked=true S.known[ref]=Route.classKnown(ref)
    if priority==4 and not S.known[ref] then
     S.missingStages=S.missingStages or {}
     S.missingStages[#S.missingStages+1]=ref
@@ -3867,7 +3915,7 @@ local function scan(pos)
   if not path:find("LadderPiece") and not path:find("DroppedItem_") then find(path,4) end
  end
  
- for _,path in ipairs(exits) do find(path,path:find("Checkpoint") and 3 or (path:find("Game/") and 2 or 1)) end
+ for _,path in ipairs(exits) do find(path,Route.exitInfo[path].rank) end
  end
  Route.check(state)
  S.loading=S.checked or S.needScan
@@ -4144,23 +4192,23 @@ end
 -- normal rotation. Both share one lookup per 30 planning ticks.
 function Route.recheckClass()
  if not S.known or S.loading or S.tick<(S.classDue or 0) then return end
- S.classDue=S.tick+30
+ -- A loaded exit class may not have an instance during the first scan.
+ -- Rotate cheap probes on normal scan ticks, without repeatedly walking
+ -- the object array for an unavailable map-specific stage.
+ S.classDue=S.tick+5
  local k
- if #S.targets==0 and S.missingStages and not S.stageTurn then
+ if #S.targets==0 and S.missingStages and S.tick>=(S.stageDue or 0) then
+  S.stageDue=S.tick+30
   S.stageIndex=(S.stageIndex or 0)%#S.missingStages+1
   local ref=S.missingStages[S.stageIndex]
   if not S.known[ref] then k=ref end
  end
- S.stageTurn=k~=nil
  if not k then
   k=next(S.known,S.lastCheck) or next(S.known)
   S.lastCheck=k
  end
  if k and not S.known[k] then
-  local state=S
-  local present=valid(StaticFindObject(k)) or false
-  Route.check(state)
-  S.known[k]=present
+  S.known[k]=Route.classKnown(k)
  end
 end
 
@@ -5232,8 +5280,8 @@ local function detachWorld()
  S.cleanUp="travel" S.refresh=true S.queryResult=nil
  savedPC=nil
 end
-local function tick()
- local pc=controller(true)
+local function tick(pc)
+ pc=pc or controller(true)
  if not alive(pc) then detachWorld() return end
  local w=pc:GetWorld()
  if not valid(w) or not valid(w.PersistentLevel) then detachWorld() return end
@@ -5397,10 +5445,16 @@ end
 local lastError,previous,slow="",-2,-1
 local function step(now)
  local state=S
- if not controller(true) or state~=S then
+ local menuWork=S.row or U.held or not U.pollDue or now>=U.pollDue
+ if not menuWork and not S.urgent and now<slow and not S.cleanUp
+    and not (S.hintState and S.hintState.pillStart) and not (S.fx and #S.fx>0)
+    and not (enabled and not S.paused and S.owner and (S.bearing or S.live or S.job)) then return end
+ local pc=controller(true)
+ if not pc or state~=S then
   if state==S and S.worldId and S.cleanUp~="travel" then detachWorld() end
   return
  end
+ S.frameGap=S.job and S.stepStart and now-S.stepStart
  S.stepStart=now
  S.stepNo=(S.stepNo or 0)+1
  local ok,e=pcall(U.frame,now)
@@ -5409,11 +5463,20 @@ local function step(now)
   if S.row then pcall(U.close,savedPC,not savedPC) end
   if U.issue~=tostring(e) then U.issue=tostring(e) log("menu frame "..U.issue) end
  end
+ -- Reuse this pass's viewport check only when no menu callback ran.
+ -- Input capture, travel or a failed frame can replace the controller.
+ if menuWork or not ok then
+  pc=controller(true)
+  if not pc or state~=S then
+   if state==S and S.worldId and S.cleanUp~="travel" then detachWorld() end
+   return
+  end
+ end
  local slowTick=now>=slow or S.urgent
  if slowTick then
   S.urgent=nil
   slow=now+.099
-  tick()
+  tick(pc)
   if S~=state or S.cleanUp=="travel" then return end
   if not enabled and not hasHint() and not S.hintState and not S.cleanUp and not S.row then
    slow=now+.19
@@ -5421,7 +5484,6 @@ local function step(now)
  elseif enabled and not S.paused and S.owner and (S.live or S.job or S.bearing or (S.fx and #S.fx>0)) then
   -- ClientRestart can arrive later than a view change. Also guard the
   -- fast path so it cannot run an old grid search between two slow ticks.
-  local pc=controller()
   local w=alive(pc) and pc:GetWorld()
   if not valid(w) or not valid(w.PersistentLevel) or w:GetAddress()~=S.worldId or w.PersistentLevel:GetAddress()~=S.rootId then
    detachWorld() slow=-1 return
@@ -5431,12 +5493,6 @@ local function step(now)
   local view=pc:GetViewTarget()
   if not valid(view) or view:GetAddress()~=S.owner then suspend("camera") return end
   S.world=w S.pawn=pawn
-  -- Resolve peers from the current roster for this frame only. A departing
-  -- character can still appear valid after it has left the player array.
-  if (S.live and now>=(S.glideDue or 0)) or S.job then
-   refreshTeam()
-   if S~=state then return end
-  end
   local hud=S.bearing and not S.row
   local move=S.live and now>=(S.glideDue or 0)
   if move or hud then
@@ -5448,7 +5504,11 @@ local function step(now)
  end
  if state~=S then return end
  if enabled and S.job and not S.paused and valid(S.pawn) and valid(S.world)
-    and now>=(S.jobDue or 0) then S.jobDue=now+.004 advance() end
+    and S.workDone~=S.stepNo then
+  if not S.ignored then refreshTeam() end
+  if S~=state or not S.ignored then return end
+  advance()
+ end
  if state~=S then return end
  local st=S.hintState
  if st and st.pillStart and not S.cleanUp and st.labels then
@@ -5461,7 +5521,6 @@ local function step(now)
  end
  if S.fx and #S.fx>0 and not S.cleanUp then
   if not slowTick and not (enabled and not S.paused and S.owner) then
-   local pc=controller(true)
    local w=alive(pc) and pc:GetWorld()
    if not valid(w) or w:GetAddress()~=S.worldId or not valid(w.PersistentLevel) or w.PersistentLevel:GetAddress()~=S.rootId then
     detachWorld() slow=-1 return
@@ -5511,7 +5570,7 @@ local function update()
  -- One pawn tick per character on a listen server. Collapse same-frame
  -- callbacks without forcing 90/120/144 Hz displays down to a divisor.
  local active=S.row or S.bearing or (S.hintState and S.hintState.pillStart) or (S.fx and #S.fx>0)
- local cadence=active and .003 or ((S.job or S.live) and .006 or .014)
+ local cadence=(active or S.job) and .003 or (S.live and .006 or .014)
  if not running and now>=retryAt and now-previous>=cadence and not U.loading() then
   running=true previous=now
   local ok=pcall(pass,step,now)

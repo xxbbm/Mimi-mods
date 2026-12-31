@@ -12,6 +12,79 @@ function macroDefaults(game='back'){
 }
 function discardMacro(){const c=S.macro;c.macros=copy(c.saved);c.idx=0;c.dirty=false}
 const currentM=()=>S.macro.macros[S.macro.idx];
+// Wheel events are pulses (VK 256/257), including Ctrl/Shift/Alt + wheel.
+// The middle mouse button is a regular button with a down/up lifetime.
+const isWheelStep=key=>/(^| \+ )滚轮向[上下]$/.test(key);
+const macroTap=(key,ms=50)=>[0,key,isWheelStep(key)?0:ms];
+const comboTrigger='E + 鼠标左键';
+const minMacroGap=m=>m.trigger===comboTrigger||(m.trigger==='E'&&m.mode===1&&m.hold>0)?1:10;
+const macroProcess=m=>m.exe.trim().replace(/\.exe$/i,'').toLowerCase();
+const macroFamily=k=>k.replace(/^[左右] (Ctrl|Shift|Alt)$/,'$1');
+function macroScope(m){
+ if(m.target!==3)return m.target;
+ const exe=macroProcess(m);
+ if(/^(escapethe)?backrooms(-win64-shipping)?$/.test(exe))return 0;
+ return exe==='left4dead2'?1:exe
+}
+function macroOverlap(a,b){
+ if(a.target===3&&b.target===3)return macroProcess(a)===macroProcess(b);
+ return a.target===2||b.target===2||macroScope(a)===macroScope(b)
+}
+function macroTriggerConflict(m,selected){
+ const partOfCombo=t=>['E','鼠标左键'].includes(t.split(' + ').at(-1));
+ return selected.some(n=>m!==n&&macroOverlap(m,n)&&(m.trigger===n.trigger||
+  (m.trigger===comboTrigger&&partOfCombo(n.trigger))||
+  (n.trigger===comboTrigger&&partOfCombo(m.trigger))))
+}
+function macroPadConflict(m,pad){
+ if(pad.dir===1&&pad.maps[1].includes('F12'))return true;
+ if(![0,2].includes(macroScope(m)))return false;
+ const used=m.steps.filter(s=>s[0]!==3).map(s=>s[1]);
+ if(pad.dir===1||m.trigger===comboTrigger)used.push(m.trigger);
+ const keys=new Set(used.flatMap(k=>k.split(' + ')).map(macroFamily));
+ return pad.maps[pad.dir].some(k=>k&&keys.has(macroFamily(k)))
+}
+function changeMacroTrigger(key){
+ const m=currentM();m.trigger=key;
+ if(key===comboTrigger)m.mode=1;
+ if(key==='E'&&m.mode===1&&!m.hold&&m.steps.some(s=>s[1]==='E'))m.hold=300;
+ m.gap=Math.max(m.gap,minMacroGap(m));
+ renderMacro(false);pop(pick('[data-a="macroTrigger"]'))
+}
+Object.assign(actions,{
+ macroTrigger:()=>keyCapture('绑定触发键',changeMacroTrigger,{trigger:true,choices:['E','F8','F9','F10','鼠标左键','鼠标侧键 1']}),
+ macroMode:i=>{
+  const m=currentM();
+  if(m.trigger===comboTrigger&&+i!==1){toast('E + 鼠标左键只能用于按住连发。',true);return}
+  m.mode=+i;if(m.mode!==1)m.hold=0;
+  m.gap=Math.max(m.gap,minMacroGap(m));
+  renderMacro(false);animate(pick('.timings'),[{translate:'0 -6px',opacity:0},{translate:'0 0',opacity:1}],230)
+ },
+ addStep:()=>keyCapture('添加按键动作',key=>appendSteps([macroTap(key)]),{macro:true}),
+ stepEdit:i=>{
+  const s=currentM().steps[i];
+  keyCapture('修改第 '+(+i+1)+' 步',key=>{
+   if(s[0]===0)currentM().steps[i]=macroTap(key,isWheelStep(s[1])?50:s[2]);
+   else s[1]=key;
+   stopMacroPreview();macroUpdate();renderSequence()
+  },{single:s[0]!==0,macro:true})
+ }
+});
+onInput.mName=(_,e)=>{currentM().name=e.value;macroAside();macroUpdate()};
+for(const key of ['repeat','hold','gap'])onInput[key]=(_,el)=>{
+ const m=currentM();m[key]=Math.round(+el.value);
+ if(key==='hold')pick('[data-i="gap"]').min=minMacroGap(m);
+ macroUpdate();pick('#macroExplain').textContent=macroHint()
+};
+onInput.stepTime=(i,el)=>{currentM().steps[i][2]=Math.round(+el.value);macroUpdate();pick('#stepTime').textContent=stepSummary()};
+onChange.stepType=(i,el)=>{
+ const s=currentM().steps[i],type=+el.value;
+ if((type===1||type===2)&&isWheelStep(s[1])){el.value=s[0];toast('滚轮只能用于点击动作。',true);return}
+ s[0]=type;
+ if(type===3)s[1]='';else if(!s[1]||type!==0&&s[1].includes(' + '))s[1]='E';
+ s[2]=type===1||type===2||isWheelStep(s[1])?0:Math.max(1,s[2]||50);
+ stopMacroPreview();macroUpdate();renderSequence();pop(pick('.stepRow[data-index="'+i+'"]'))
+};
 let stepTimer=0,previewStep=-1;
 function stopMacroPreview(){
  clearTimeout(stepTimer);stepTimer=0;previewStep=-1;
@@ -38,7 +111,7 @@ function renderSequence(animateList=false){
  el.innerHTML=m.steps.map((s,i)=>`<div class="stepRow" data-index="${i}" draggable="${!c.active}"><span>${(i+1).toString().padStart(2,'0')}</span>
  ${select('第 '+(i+1)+' 步类型','stepType/'+i,types9,s[0],'',c.active)}
  ${s[0]===3?'<span class="note grow">等待后继续</span>':B(esc(stepLabel(s)),'stepEdit/'+i,'key grow trim','',dis(c.active))}
- ${[0,3].includes(s[0])?num('时长，毫秒','stepTime/'+i,s[2],1,60000,'ms',c.active)+'<small>ms</small>':'<span class="note fixedMs">'+(s[0]===1?'持续按住':'立即松开')+'</span>'}
+ ${isWheelStep(s[1])?'<span class="note fixedMs">滚动一次</span>':[0,3].includes(s[0])?num('时长，毫秒','stepTime/'+i,s[2],1,60000,'ms',c.active)+'<small>ms</small>':'<span class="note fixedMs">'+(s[0]===1?'持续按住':'立即松开')+'</span>'}
  <div class="row tight">${icon('up','stepUp/'+i,'上移',dis(c.active||!i))}${icon('down','stepDown/'+i,'下移',dis(c.active||i===m.steps.length-1))}${icon('trash','stepRemove/'+i,'删除步骤',dis(c.active),'mini delete')}</div></div>`).join('')||
  `<div class="empty"><b>从一个按键开始</b>录制一段动作，或逐步添加按键和等待。${B('添加按键','addStep','secondary mt8','plus',dis(c.active))}</div>`;
  el.scrollTop=top;
@@ -71,7 +144,7 @@ function renderMacro(anim=true){
  <div class="row mPair"><label>触发键${B(esc(m.trigger||'点击绑定'),'macroTrigger','key block','',lock)}</label>
  <label>生效窗口${select('生效窗口','macroTarget',wins,m.target,'block',c.active)}</label></div>
  ${seg(['按次执行','按住连发','开关循环'],m.mode,'macroMode','modes',c.active)}
- <div class="timings row">${first}<label>轮间隔 ${num('轮间隔','gap',m.gap,1,60000,'ms',c.active)} ms</label></div>
+ <div class="timings row">${first}<label>轮间隔 ${num('轮间隔','gap',m.gap,minMacroGap(m),60000,'ms',c.active)} ms</label></div>
  <div id="macroExplain" class="note">${macroHint()}</div></div>
  <div class="card sequenceCard grow"><div class="between"><h3>动作序列</h3><div class="row tight">${B('<i class="pip"></i>录制','macroRecord','bare red','',lock)}${B('按键','addStep','bare','plus',lock)}${B('等待','addWait','bare','plus',lock)}${B('清空','clearSteps','bare','',dis(c.active||!m.steps.length))}</div></div>
  <div id="sequence" class="scroll grow"></div>
@@ -112,21 +185,43 @@ function macroNew(duplicate=false){
  if(duplicate)fresh.name=fresh.name.slice(0,20)+' 副本';fresh.on=false;c.macros.push(fresh);c.idx=c.macros.length-1;renderMacro();
  const input=pick('.macroName');input.focus();input.select()
 }
-function checkMacro(m,enabled){
+function checkMacro(m,enabled,selected=[m]){
  if(!m.name.trim())return '请填写宏名称。';
  if(enabled&&!m.trigger)return '请先绑定触发键。';
  if(enabled&&!m.steps.length)return '请至少添加一个按键。';
  if(m.mode===0&&(m.repeat<1||m.repeat>999))return '执行次数应为 1 到 999 次。';
  if(m.mode===1&&m.hold!==0&&(m.hold<50||m.hold>5000))return '长按时间可填 0，或 50 到 5000 毫秒。';
- if(m.gap<1||m.gap>60000)return '轮间隔应为 1 到 60000 毫秒。';
- let down=new Set();
+ if(m.trigger===comboTrigger&&m.mode!==1)return 'E + 鼠标左键只能用于按住连发。';
+ if(m.gap<minMacroGap(m)||m.gap>60000)return minMacroGap(m)===1?'轮间隔应为 1 到 60000 毫秒。':'轮间隔应为 10 到 60000 毫秒。';
+ // Match MacroStore.Enabled. Saving a draft is allowed between a down and
+ // its matching up. Enabling checks all triggers in overlapping windows.
+ const down=new Map(),active=enabled?selected.filter(n=>macroOverlap(m,n)):[];
  for(const [t,k,d] of m.steps){
+  if(isWheelStep(k)){
+   if(t!==0||d!==0)return '滚轮只能用于点击动作。';
+   continue
+  }
   if((t===0||t===3)&&(d<1||d>60000))return '请填写 1 到 60000 毫秒的时长。';
-  if(t===1){if(down.has(k))return k+' 已按下，请先松开。';down.add(k)}
-  if(t===2){if(!down.has(k))return k+' 没有对应的按下动作。';down.delete(k)}
+  if(t===3)continue;
+  const parts=k.split(' + '),key=parts.pop(),family=macroFamily(key);
+  if(t!==0&&(d!==0||parts.length))return '按下和松开只能选择单键，不能设置时长。';
+  if(!enabled)continue;
+  if(parts.includes(family))return '主键不能同时作为修饰键。';
+  for(const n of active){
+   if(n.trigger.split(' + ').at(-1)!==key)continue;
+   if(n!==m)return '动作会输出另一条宏的触发主键，请更换按键。';
+   if(!(m.trigger==='E'&&m.mode===1&&m.hold>=50&&t===0&&k==='E'))
+    return '动作和触发键相同。请更换触发键，或设置长按 E 连点。'
+  }
+  if(t===2){
+   if(down.get(family)!==key)return key+' 没有对应的按下动作。';
+   down.delete(family)
+  }else{
+   if(down.has(family))return down.get(family)+' 已按下，请先松开。';
+   if(t===1)down.set(family,key)
+  }
  }
- if(down.size)return '请补上 '+[...down].join('、')+' 的松开动作。';
+ if(down.size)return '请补上 '+[...down.values()].join('、')+' 的松开动作。';
  if(enabled&&m.steps.every(s=>s[0]===3))return '动作序列不能只有等待。';
- if(enabled&&m.steps.some(s=>s[1]===m.trigger)&&!(m.trigger==='E'&&m.mode===1&&m.hold>=50))return '动作和触发键相同。请更换触发键，或设置长按 E 连点。';
  return ''
 }

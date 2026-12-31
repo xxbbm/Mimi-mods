@@ -234,6 +234,19 @@ internal partial class Studio
             await ExecuteScript("mmOpen()");
             await Check("mmValues()==='F5,N,G' && mmFit() && !/[一-龥]/.test(topDialog().el.innerText)","English menu settings");
             await Snapshot("mm-settings-en");
+            string input=Path.Combine(settings,"Input.ini");
+            const string custom="[/Script/Engine.InputSettings]\nActionMappings=(ActionName=\"Inventory\",Key=N)\n"+
+                "ActionMappings=(ActionName=\"Talk\",bShift=True,Key=G)\n";
+            File.WriteAllText(input,custom);
+            await ExecuteScript("closeDialog(true);mmOpen()");
+            await Check("pick('.mmHint.warn',topDialog().el).innerText.includes('N / G may also trigger a game action') && mmFit()","fresh custom game keys including modifiers");
+            await ExecuteScript("mmHit('mmKey/0');mmPress('KeyI','i');mmHit('mmKey/5');mmPress('KeyK','k')");
+            await Check("mmValues()==='F5,I,K' && !pick('.mmHint.warn',topDialog().el)","freed default key is no longer a conflict");
+            if(File.ReadAllText(input)!=custom || File.Exists(input+".mmsjdy-keys.bak"))throw new Exception("MM read wrote to Input.ini");
+            File.WriteAllText(input,"[/Script/Engine.InputSettings]\n+ActionMappings=nonstandard\n");
+            await ExecuteScript("closeDialog(true);mmOpen();");
+            await Check("!appBusy && mmValues()==='F5,N,G' && !pick('.mmHint.warn',topDialog().el)","invalid input does not block MM settings");
+            File.Delete(input);
             await ExecuteScript("mmHit('mmKey/9');mmPress('KeyR','r')");
             await Check("topDialog().el.innerText.includes('Reload') && !/[一-龥]/.test(topDialog().el.innerText)","English conflict");
             await ExecuteScript("closeDialog(true);languageUI.use('zh-TW');mmOpen()");
@@ -379,6 +392,43 @@ internal partial class Studio
             Console.WriteLine("PASS 27 game actions, multi-key capture, conflicts, cancel, deduplication, removal, wheel plus mouse, signed axes and backup");
         }
 
+        async Task MacroRoundTrip()
+        {
+            // Exercise the real capture controls, bridge, and binary store. Never enable a runner.
+            await ExecuteScript(@"run('macroNew');run('macroTrigger');sendKey('F8');
+                window.macroWheel=(deltaY,ctrlKey=false)=>pick('.capture',topDialog().el)
+                 .dispatchEvent(new WheelEvent('wheel',{deltaY,ctrlKey,bubbles:true,cancelable:true}));
+                run('addStep');macroWheel(-120);
+                run('macroRecord');macroWheel(120,true);run('recordDone')");
+            await Check(@"currentM().steps.length===2 && currentM().steps[0].join()==='0,滚轮向上,0' &&
+                currentM().steps[1].join()==='0,Ctrl + 滚轮向下,0' && !pick('#sequence input') &&
+                !checkMacro(currentM(),true) && !topDialog()", "instant manual and recorded wheel steps");
+            await ExecuteScript(@"run('stepEdit/0');sendKey('Numpad1','End')");
+            await Check("currentM().steps[0].join()==='0,小键盘 1,50'", "wheel to key restores duration");
+            await ExecuteScript(@"run('stepEdit/0');macroWheel(-120);
+                run('addStep');sendKey('NumpadEnter','Enter');run('addStep');
+                document.dispatchEvent(new KeyboardEvent('keydown',{code:'Slash',key:'?',shiftKey:true,bubbles:true}));
+                run('addStep');sendKey('Numpad1','End');run('macroSave')");
+            await Check("!topDialog()&&!appBusy&&!S.macro.dirty&&currentM().steps.length===5",
+                "save macro with scroll, Shift+slash and numpad");
+            var list=PadMapping.MacroStore.Load(pad.macros.path);
+            var last=list.Last();
+            if(last.Included || last.Trigger!=119 || pad.macros.runner!=null ||
+                !last.Steps.Select(s=>s.Key).SequenceEqual(new[]{256,257,13,191,97}) ||
+                !last.Steps.Select(s=>s.Mods).SequenceEqual(new[]{0,1,0,2,0}) ||
+                !last.Steps.Select(s=>s.Ms).SequenceEqual(new[]{0,0,50,50,50}))
+                throw new Exception("Macro file differs from captured steps");
+            last.Included=true;
+            PadMapping.MacroStore.Enabled(list);
+            await ExecuteScript(@"run('macroTrigger');run('comboE');run('macroMode/2')");
+            await Check("currentM().mode===1 && currentM().trigger==='E + 鼠标左键'", "combo trigger stays in hold mode");
+            await ExecuteScript(@"run('macroTrigger');sendKey('F8');run('macroMode/0');
+                const type=pick('[data-c=""stepType/0""]',sub);type.value='1';type.dispatchEvent(new Event('change',{bubbles:true}))");
+            await Check("currentM().steps[0].join()==='0,滚轮向上,0'&&!S.macro.dirty","wheel cannot become a held key");
+            await ExecuteScript("toast('')");
+            Console.WriteLine("PASS manual and recorded wheel macros, modifiers, numpad, native save/reload and validation");
+        }
+
         async Task UpdateScenarios()
         {
             // A controlled bridge simulates a future release, without network,
@@ -504,6 +554,7 @@ internal partial class Studio
                 await ExecuteScript("go('macro');run('macroSave')");
                 await Check("!appBusy&&!S.macro.dirty&&!topDialog()","save macro");
                 if(pad.macros.saved==null||pad.macros.saved.Count==0)throw new Exception("No presets");
+                await MacroRoundTrip();
                 await ExecuteScript("go('back',{instant:true})");
                 await UpdateScenarios();
                 await ExecuteScript("go('left');run('recommend')");

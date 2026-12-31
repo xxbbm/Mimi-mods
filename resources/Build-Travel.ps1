@@ -14,6 +14,9 @@ $null=[IO.Directory]::CreateDirectory($stage)
 $common=[IO.File]::ReadAllText((Join-Path $overlay 'MimiTravel.lua'),$utf8).Replace("`r`n","`n").TrimEnd()
 $include='local Gate = require("MimiTravel")'
 $inline="local Gate = (function()`n$common`nend)()"
+$inputCode=[IO.File]::ReadAllText((Join-Path $menus 'MimiInput.lua'),$utf8).Replace("`r`n","`n").TrimEnd()
+$inputMarker='local GameInput = require("MimiInput")'
+$inputInline="local GameInput = (function()`n$inputCode`nend)()"
 function Write-Overlay([string]$Name,[string]$Relative,[string]$Content) {
     $target=Join-Path $stage $Name
     [IO.File]::WriteAllText($target,$Content,$utf8)
@@ -27,6 +30,10 @@ foreach($name in 'ETBGuide','GaiaRifle','MMSHost','MMSMusic','MMSRestart','Quiet
             else{$overlay}
     $code=[IO.File]::ReadAllText((Join-Path $folder "$name.lua"),$utf8).Replace("`r`n","`n")
     if([regex]::Matches($code,[regex]::Escape($include)).Count -ne 1){throw "Expected one travel guard in $name"}
+    if($name -in 'ETBGuide','GaiaRifle','MMSHost'){
+        if([regex]::Matches($code,[regex]::Escape($inputMarker)).Count -ne 1){throw "Expected one input helper in $name"}
+        $code=$code.Replace($inputMarker,$inputInline)
+    }
     $mod=if($name -eq 'MMSMusic'){'B通压了'}else{$name}
     Write-Overlay "$name.lua" "$mod/Scripts/main.lua" $code.Replace($include,$inline)
 }

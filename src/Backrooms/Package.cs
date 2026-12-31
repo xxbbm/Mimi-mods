@@ -146,7 +146,7 @@ internal static class Package
         using (Stream stream = Resource("Plan"))
         {
             Check(
-                Hash(stream) == "B361E337BAE9E613B97602FDAEA2C9B2DC07C035894058FE2B415027AAA89CE2",
+                Hash(stream) == "8255586370E61528368BCF758B12B1D35F8927F4AAB602BEB4DCFCBB5495F5E3",
                 "清单校验失败。请重新获取安装器。"
             );
             stream.Position = 0L;

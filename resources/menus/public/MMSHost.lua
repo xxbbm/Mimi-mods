@@ -1,6 +1,7 @@
 -- MMSJDY • Local room management for Escape the Backrooms
 local H=require("UEHelpers")
 local Gate = require("MimiTravel")
+local GameInput = require("MimiInput")
 Gate.syncLevel=true
 local function log(x) print("[MMSHost] "..tostring(x).."\n") end
 local function valid(x) return x and x:IsValid() end
@@ -1643,7 +1644,7 @@ local function radial(n)
   U.rays[j]=o
  end
  txt(cx-78,cy-46,156,35,("%02d"):format(n),C.text,1)
- txt(cx-84,cy+14,168,13,"房间人数  /  16",C.dim,1)
+ txt(cx-84,cy+14,168,13,"当前人数",C.dim,1)
 end
 local function status(c,r)
  if r.self then return "房主",C.text end
@@ -1659,7 +1660,7 @@ end
 local function members(c,list)
  local selected,index=byId(list,S.sel)
  if not selected then selected=list[1] index=1 S.sel=selected and selected.id end
- heading("房间成员"..(#list>8 and "    "..#list.." / 16" or ""),(c.lobby and "等待大厅" or cut(c.map,18)).."   ·   仅房主可见")
+ heading("房间成员"..(#list>8 and "    "..#list.." 人" or ""),(c.lobby and "等待大厅" or cut(c.map,18)).."   ·   仅房主可见")
  invitation(c)
  rect(480,166,1,267,C.line)
  for i=1,(#list>8 and 16 or 8) do
@@ -2666,7 +2667,13 @@ function MM.bounds(v)
   -- Keep the reticle and most of the room visible. Give low resolutions a
   -- minimum legible size, still fitting short windows and narrow ratios.
   local room=math.min(pixels.X/1920,pixels.Y/1080)
-  u.pixel=math.min(pixels.X/868,pixels.Y/604,math.max(.695,math.max(.735,room)*u.pref/100))
+  local fit=math.min(pixels.X/868,pixels.Y/604)
+  local normal=math.min(fit,math.max(.735,room))
+  -- Fit the two ends of the slider first. Clamping each chosen percentage
+  -- made 75–94% identical in a 720p window, despite the displayed value.
+  local small=math.min(normal,math.max(.695,normal*.75))
+  local large=math.min(fit,normal*1.35)
+  u.pixel=normal+(u.pref<100 and (normal-small)*(u.pref-100)/25 or (large-normal)*(u.pref-100)/35)
   u.layout=u.pixel/factor u.rev=(u.rev or 0)+1
   v.dirty=true
   MM.size(v.board,18,18,828,552)
@@ -2878,7 +2885,10 @@ function MM.draw(v)
  else MM.armory(v,page) end
  modal(v)
  if v.note and v.noteUntil>v.now then
-  local b=panel(v,v.board,"notification",230,v.ask=="prefs" and 481 or 421,368,39,false,370)
+  -- Use the shop footer so the key hints and weapon stats stay readable.
+  local footer=v.kind==3 and v.tab==1 and not v.ask
+  local y=v.ask=="prefs" and 481 or footer and 492 or 421
+  local b=panel(v,v.board,"notification",footer and 98 or 230,y,368,39,false,370)
   img(v,b,"snack","toast",0,0,368,39,v.c.active,.97)
   txt(v,b,"line",10,11,348,13,cut(v.note,24),v.c.on,1,true)
   v.toast=b
@@ -2906,7 +2916,7 @@ local function hero(v,p)
  txt(v,holder,"eyebrow",24,20,363,12,"ESCAPE THE BACKROOMS",c.white,0,true)
  local title=v.level.title
  txt(v,holder,"level",24,38,624,utf8.len(title)>21 and 23 or 28,title,c.white,0,true)
- txt(v,holder,"subtitle",24,78,460,13,(v.ctx.lobby and "多人大厅" or v.standalone and "单人游戏" or "多人游戏").."    ·    仅房主可见",c.white)
+ txt(v,holder,"subtitle",24,78,460,13,(v.standalone and "单人游戏" or v.ctx.lobby and "等待开始" or "多人游戏").."    ·    仅房主可见",c.white)
  img(v,holder,"corner","corners",-.3,-.3,710.6,112.6,c.bg)
 end
 local function pages(v,p,start,top,n,count,key)
@@ -2930,7 +2940,8 @@ local function members(v,p)
  local sel=byId(list,S.sel)
  if not sel then S.sel=nil end
  txt(v,p,"people",0,129,110,18,"房间成员",c.text,0,true)
- txt(v,p,"count",84,132,90,14,#list.." / 16",c.muted)
+ -- Sixteen is the loader's hard limit, not the selected room capacity.
+ txt(v,p,"count",84,132,90,14,#list.." 人",c.muted)
  pages(v,p,187,124,v.page,count,"members")
  local code=U.code
  local w=code and math.max(157,math.min(247,#code*9+74)) or 151
@@ -3955,6 +3966,13 @@ function MM.guide(v,p)
  end
  button(v,p,"return","返回游戏",618,430,92,"primary")
 end
+local function reloadHint(v)
+ local saved=v.keys[8]
+ local key=GameInput.reload(v.gameKeys,saved,v.keys)
+ if key==saved then return key end
+ local why=keyname(saved).." 已用于背包，"
+ return key,why..(key and "本局临时用 "..key.." 换弹。" or "请另选换弹键。")
+end
 function MM.armory(v,p)
  local c,shop=v.c,v.shop
  local loading=not shop[1]
@@ -3984,21 +4002,26 @@ function MM.armory(v,p)
   button(v,q,"equip"..i,pending and "装备中…" or loading and "同步中…" or selected and "收起武器" or "免费装备",105,254,140,selected and "quiet" or "primary",pending or loading,i)
  end
  img(v,p,"instructions","foot",0,322,710,77,c.tile)
+ local reload,reason=reloadHint(v)
  for j,title in ipairs({"射击","换弹","检视","开镜"}) do
   local x=60+173*(j-1)
-  local label=j==4 and "右键" or keyname(v.keys[j+6])
+  local label=j==4 and "右键" or j==2 and (keyname(reload) or "改键") or keyname(v.keys[j+6])
   local w=math.max(32,math.min(64,12+#label*6))
-  code(v,p,"binding"..j,label,x+34-w,347,w)
-  if j<4 then hit(v,p,"edit"..j,x-10,343,101,37,j+6) end
-  txt(v,p,"help"..j,x+44,352,71,14,title,c.text,0,true)
+  local y=reason and 336 or 347
+  code(v,p,"binding"..j,label,x+34-w,y,w)
+  if j<4 then hit(v,p,"edit"..j,x-10,y-4,101,37,j+6) end
+  txt(v,p,"help"..j,x+44,y+5,71,14,title,c.text,0,true)
  end
+ if reason then txt(v,p,"reloadHint",5,372,700,14,reason.."点击「换弹」可更改。",c.link,1) end
  local friendly=shop[3]=="1"
  local enable=v.host and not loading
  local pendingHost=not v.host and not loading and shop[7]~="1"
  local help=pendingHost and "枪械未同步，暂时无法击倒怪物。请确认房主也装了枪械模组。" or
   not v.host and "命中由房主判定，只有房主能更改队友伤害。" or
   friendly and "已开启队友伤害，换关后自动关闭。" or "默认不会伤到队友。"
- txt(v,p,"friendnote",0,440,528,14,help,friendly and c.red or pendingHost and c.link or c.muted)
+ if v.ask or not v.note or v.noteUntil<=v.now then
+  txt(v,p,"friendnote",0,440,528,14,help,friendly and c.red or pendingHost and c.link or c.muted)
+ end
  txt(v,p,"friend",558,440,102,14,"队友伤害",enable and c.text or c.weak,2,true)
  MM.switch(v,p,"friendly",671,438,friendly,not enable)
  if enable then hit(v,p,"friendly",552,425,158,48) end
@@ -4040,6 +4063,10 @@ function MM.settings(v,p)
   txt(v,q,"caption",0,10,76,16,keyname(k),active and c.link or c.text,1,true)
  end
  local line=v.capture and "请按一个新键，按 Esc 取消。" or "可以直接选择常用按键，也可以录入一个新按键。"
+ if i==8 and not v.capture then
+  local _,reason=reloadHint(v)
+  if reason then line=reason end
+ end
  txt(v,b,"instructions",20,251,416,14,line,v.capture and c.link or c.muted)
  button(v,b,"reset","恢复默认",250,340,86,"quiet")
  button(v,b,"capture",v.capture and "取消录入" or "录入按键",346,340,86,"primary")
@@ -4394,10 +4421,7 @@ local function input(c)
  local pawn=c.pc.Pawn
  if not valid(pawn) or pawn:IsActorBeingDestroyed() or pawn.bIsDead==true or pawn.HasBeenKilled==true or pawn.IsDead==true then return false end
  if not same(pawn,c.pc:GetViewTarget()) then return false end
- for _,w in ipairs(FindAllOf("WB_RdYmCustonChat_C") or {}) do
-  if valid(w) and same(w:GetWorld(),c.world) and (w:HasKeyboardFocus() or w:HasFocusedDescendants()) then return false end
- end
- return true
+ return not GameInput.blocked(c.world:GetAddress(),c.pc:GetAddress())
 end
 local function current()
  local c=context()
@@ -4545,6 +4569,7 @@ function MM.open(c,k,cursor)
  local v=MM.mount(c,k,c.key.."#"..serial)
  if not v then return end
  v.now=os.clock() v.host=c.host v.cursor=c.lobby or cursor==true
+ v.gameKeys=GameInput.mappings()
  v.standalone=H.GetKismetSystemLibrary():IsStandalone(c.world)
  U.conceal=true U.native=true U.key=c.key U.entered=v.entered
  S.page=1 S.tab=1 S.history=1 S.sel=nil S.ask=nil
@@ -4748,6 +4773,11 @@ function MM.key(k)
  if v and v.closing then return end
  local c=current()
  if not c or Gate.busy() then return end
+ if not v then
+  if GameInput.editing(c.world:GetAddress()) then return end
+  local settings=lobbySettings(c)
+  if settings and settings:IsInViewport() and settings:IsVisible() then return end
+ end
  if v then
   if v.key~=c.key or v.host~=c.host or not Panel.bound(v.owner) then MM.close(v,true) return end
   v.ctx=c v.now=now

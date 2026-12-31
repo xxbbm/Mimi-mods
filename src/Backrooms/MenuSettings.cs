@@ -33,7 +33,7 @@ internal sealed partial class Manager
         internal readonly bool HostFound, HostReady, GuideReady;
         internal readonly string[] Keys = "M O P Comma Period B LeftMouseButton R Y F1".Split(' ');
         internal readonly int[] Sizes = { 100, 100, 100 };
-        readonly byte[] oldKeys, oldTheme;
+        readonly byte[] oldKeys, oldTheme, keyBackup, themeBackup;
         readonly string appearance = "day", reduced = "reduced=0";
 
         internal MenuSettings(Manager game)
@@ -49,9 +49,11 @@ internal sealed partial class Manager
             if (GuideReady)
             {
                 oldKeys = Read(game.Safe(Controls));
-                if (oldKeys != null)
+                if (oldKeys == null) keyBackup = Read(game.Safe(Controls + ".bak"));
+                var controls = oldKeys ?? keyBackup;
+                if (controls != null)
                 {
-                    var lines = Lines(oldKeys, BadKeys);
+                    var lines = Lines(controls, BadKeys);
                     // Pre-room tables can have nine bare lines or a final keymap=2.
                     Package.Check(lines.Length == 9 ||
                         ((lines.Length == 10 || lines.Length == 11) && lines.Last() == "keymap=2"), BadKeys);
@@ -61,12 +63,21 @@ internal sealed partial class Manager
                         Package.Check(lines[i].StartsWith(name, StringComparison.Ordinal), BadKeys);
                         Keys[i] = lines[i].Substring(name.Length);
                     }
+                    // Match ETBGuide.loadProfile and GaiaRifle.parse before stamping
+                    // keymap=2. Otherwise changing a menu key also changes fire/reload.
+                    if (lines.Length == 9 && Keys[7] == "T")
+                    {
+                        if (Keys[6] == "R") Keys[6] = "LeftMouseButton";
+                        if (Keys[6] == "LeftMouseButton" && !Keys.Contains("R")) Keys[7] = "R";
+                    }
                     ValidateKeys(Keys, BadKeys);
                 }
+                else ReadLegacyKeys();
             }
             oldTheme = Read(game.Safe(Theme));
-            if (oldTheme == null) return;
-            var theme = Lines(oldTheme, BadTheme);
+            if (oldTheme == null) themeBackup = Read(game.Safe(Theme + ".bak"));
+            if (oldTheme == null && themeBackup == null) return;
+            var theme = Lines(oldTheme ?? themeBackup, BadTheme);
             Package.Check((theme.Length == 2 || theme.Length == 5) && (theme[0] == "night" || theme[0] == "day")
                 && (theme[1] == "reduced=0" || theme[1] == "reduced=1"), BadTheme);
             appearance = theme[0];
@@ -81,6 +92,28 @@ internal sealed partial class Manager
                             CultureInfo.InvariantCulture, out Sizes[i]), BadTheme);
                 }
                 ValidateSizes(Sizes, BadTheme);
+            }
+        }
+
+        // Before the shared menu, navigation and reload had their own INI files.
+        // These are read-only sources. Only a shortcut edit creates ETBControls.ini.
+        void ReadLegacyKeys()
+        {
+            var menu = Read(Game.Safe(Guide + "GuideKey.ini"));
+            if (menu != null)
+            {
+                string key = Lines(menu, BadKeys)[0];
+                if (key == "HOME") key = "Home";
+                if (key == "END") key = "End";
+                if ("N Home End F4 F5 F6 F7 F8 F9".Split(' ').Contains(key)) Keys[0] = key;
+            }
+            var reload = Read(Game.Safe(Mods + "GaiaRifle/Scripts/reload.ini"));
+            if (reload != null)
+            {
+                var lines = Lines(reload, BadKeys);
+                string key = lines[0];
+                if (key.Length == 1 && ("RUGHJKL".Contains(key) ||
+                    (key == "T" && lines.Length == 2 && lines[1] == "keymap=2"))) Keys[7] = key;
             }
         }
 
@@ -142,7 +175,9 @@ internal sealed partial class Manager
             Game.Guard();
             var fresh = new MenuSettings(Game);
             Package.Check(fresh.HostReady && fresh.GuideReady == GuideReady &&
-                Same(oldKeys,fresh.oldKeys) && Same(oldTheme,fresh.oldTheme), Changed);
+                Same(oldKeys,fresh.oldKeys) && Same(oldTheme,fresh.oldTheme) &&
+                Same(keyBackup,fresh.keyBackup) && Same(themeBackup,fresh.themeBackup) &&
+                Keys.SequenceEqual(fresh.Keys), Changed);
 
             var edits = new List<SettingEdit>();
             if (!next.SequenceEqual(Keys))
